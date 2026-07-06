@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* paper & ink — counter-ledger palette */
+  --color-paper: #f5f2e9;
+  --color-cream: #fdfbf5;
+  --color-ink: #1d2521;
+  --color-inkmuted: #5d6a62;
+
+  --color-pine-50: #eef5f0;
+  --color-pine-100: #d9e9de;
+  --color-pine-200: #b3d3bf;
+  --color-pine-300: #85b699;
+  --color-pine-400: #579672;
+  --color-pine-500: #397a56;
+  --color-pine-600: #2a6245;
+  --color-pine-700: #1f4e37;
+  --color-pine-800: #163c2b;
+  --color-pine-900: #0d3b2e;
+  --color-pine-950: #092219;
+
+  --color-marigold-100: #fdf0d8;
+  --color-marigold-200: #f8ddab;
+  --color-marigold-300: #f0c26e;
+  --color-marigold-400: #e8a33d;
+  --color-marigold-500: #d18820;
+  --color-marigold-600: #a96814;
+
+  --color-clay-100: #f9e3dd;
+  --color-clay-500: #b3543f;
+  --color-clay-600: #94402e;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    /* faint ledger grid on the paper background */
+    background-image:
+      linear-gradient(0deg, rgba(13, 59, 46, 0.028) 1px, transparent 1px);
+    background-size: 100% 28px;
+  }
+  ::selection {
+    background: var(--color-marigold-300);
+    color: var(--color-pine-950);
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-family: var(--font-mono);
+    font-feature-settings: "tnum";
+    letter-spacing: -0.01em;
+  }
+  /* perforated receipt edge */
+  .receipt-edge {
+    -webkit-mask-image: linear-gradient(black, black),
+      radial-gradient(circle at 8px 0, transparent 6px, black 6.5px);
+    mask-composite: intersect;
+  }
+  .animate-rise {
+    animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

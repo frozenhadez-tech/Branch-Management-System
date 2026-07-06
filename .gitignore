@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+*.log
+
+# environment
+.env
+
+# database
+server/prisma/*.db
+server/prisma/*.db-journal
+
+# uploaded deposit slips
+server/uploads/

@@ -1,0 +1,141 @@
+// SQLite is used for local development (no enums / Decimal kept as Float).
+// For production, switch provider to "postgresql" — the schema is compatible.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Branch {
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  address       String?
+  phone         String?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  users         User[]
+  reports       DailyReport[]
+  notifications Notification[]
+}
+
+model User {
+  id               String    @id @default(cuid())
+  username         String    @unique
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  role             String // "ADMIN" | "BRANCH"
+  isActive         Boolean   @default(true)
+  branchId         String?
+  branch           Branch?   @relation(fields: [branchId], references: [id])
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  createdAt        DateTime  @default(now())
+
+  submittedReports DailyReport[] @relation("SubmittedBy")
+  reviewedReports  DailyReport[] @relation("ReviewedBy")
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+}
+
+model DailyReport {
+  id              String    @id @default(cuid())
+  branchId        String
+  branch          Branch    @relation(fields: [branchId], references: [id])
+  reportDate      DateTime // stored as UTC midnight of the business date
+  staffName       String
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  remarks         String?
+  submittedById   String
+  submittedBy     User      @relation("SubmittedBy", fields: [submittedById], references: [id])
+  submittedAt     DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  reviewedById    String?
+  reviewedBy      User?     @relation("ReviewedBy", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  // Computed daily summary (denormalized for fast dashboards)
+  grossSales        Float @default(0) // business income: ticketing+printing+other sales + all service fees
+  totalServiceFees  Float @default(0)
+  totalCollections  Float @default(0) // pass-through money: bills + NBI processing fees
+  totalTransactions Int   @default(0)
+  cashOnHand        Float @default(0) // all cash collected today
+  totalExpenses     Float @default(0)
+  cashToDeposit     Float @default(0) // cashOnHand - totalExpenses
+
+  // Bank deposit
+  depositAmount     Float?
+  bankName          String?
+  depositDate       DateTime?
+  depositTime       String?
+  depositReference  String?
+  depositSlipPath   String?
+  depositSlipName   String?
+  depositUploadedAt DateTime?
+  depositDifference Float     @default(0) // depositAmount - cashToDeposit
+  discrepancyReason String?
+
+  items    ReportItem[]
+  expenses Expense[]
+
+  @@unique([branchId, reportDate])
+  @@index([reportDate])
+}
+
+model ReportItem {
+  id           String      @id @default(cuid())
+  reportId     String
+  report       DailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  category     String // TICKETING | BILLS | NBI | PRINTING | OTHER
+  service      String
+  transactions Int         @default(0)
+  amount       Float       @default(0) // sales (ticketing/printing/other) or collections (bills/NBI)
+  serviceFee   Float       @default(0)
+
+  @@index([category])
+}
+
+model Expense {
+  id          String      @id @default(cuid())
+  reportId    String
+  report      DailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  category    String
+  description String
+  amount      Float       @default(0)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  audience  String // "ADMIN" | "BRANCH"
+  branchId  String?
+  branch    Branch?  @relation(fields: [branchId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([audience, branchId, isRead])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  branchId   String?
+  branchName String?
+  action     String
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
