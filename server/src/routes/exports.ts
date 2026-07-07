@@ -238,14 +238,25 @@ router.get(
   }),
 )
 
-// ---------- per-category export (NBI / Bills / Ticketing / Printing / Other) ----------
+// ---------- per-category export (NBI / Bills / Encoders / Printing / Driving / Salon / Other) ----------
+const CATEGORY_EXPORT: Record<string, { nice: string; slug: string; service: string; txns: string; amount: string }> = {
+  TICKETING: { nice: 'Encoders', slug: 'encoders', service: 'Encoder', txns: 'Heads Catered', amount: 'Sales' },
+  BILLS: { nice: 'Bills Payment', slug: 'bills', service: 'Service', txns: 'Transactions', amount: 'Collections' },
+  NBI: { nice: 'NBI Clearance', slug: 'nbi', service: 'Service', txns: 'Applicants', amount: 'Processing Fees' },
+  PRINTING: { nice: 'Printing', slug: 'printing', service: 'Service', txns: 'Transactions', amount: 'Sales' },
+  DRIVING: { nice: 'Driving School', slug: 'driving-school', service: 'Course', txns: 'Students', amount: 'Course Fees' },
+  SALON: { nice: 'Salon', slug: 'salon', service: 'Service', txns: 'Clients', amount: 'Sales' },
+  OTHER: { nice: 'Other Income', slug: 'other-income', service: 'Service', txns: 'Transactions', amount: 'Sales' },
+}
+
 router.get(
   '/category',
   ah(async (req, res) => {
     const q = req.query as Query
     const format = q.format === 'pdf' ? 'pdf' : 'xlsx'
     const category = q.category ?? ''
-    if (!['TICKETING', 'BILLS', 'NBI', 'PRINTING', 'OTHER'].includes(category)) {
+    const catMeta = CATEGORY_EXPORT[category]
+    if (!catMeta) {
       throw new ApiError(400, 'Invalid category.')
     }
     const { where, label } = buildWhere(req.user!, q)
@@ -259,9 +270,9 @@ router.get(
     const cols: Col[] = [
       { header: 'Date', key: 'date', width: 12, pdf: 70 },
       { header: 'Branch', key: 'branch', width: 24, pdf: 160 },
-      { header: 'Service', key: 'service', width: 24, pdf: 170 },
-      { header: 'Transactions', key: 'txns', width: 13, pdf: 80, align: 'right' },
-      { header: category === 'BILLS' ? 'Collections' : category === 'NBI' ? 'Processing Fees' : 'Sales', key: 'amount', width: 15, pdf: 100, align: 'right', money: true },
+      { header: catMeta.service, key: 'service', width: 24, pdf: 170 },
+      { header: catMeta.txns, key: 'txns', width: 13, pdf: 80, align: 'right' },
+      { header: catMeta.amount, key: 'amount', width: 15, pdf: 100, align: 'right', money: true },
       { header: 'Service Fees', key: 'fee', width: 14, pdf: 90, align: 'right', money: true },
     ]
     const rows: Record<string, unknown>[] = items.map((it) => ({
@@ -281,8 +292,7 @@ router.get(
       fee: r2(items.reduce((s, i) => s + i.serviceFee, 0)),
     })
     await audit(req.user!, 'EXPORT', `Exported ${category} report (${format}, ${label})`)
-    const nice = category.charAt(0) + category.slice(1).toLowerCase()
-    return send(res, format, `${category.toLowerCase()}-report`, `${nice} Report`, label, cols, rows)
+    return send(res, format, `${catMeta.slug}-report`, `${catMeta.nice} Report`, label, cols, rows)
   }),
 )
 

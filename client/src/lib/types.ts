@@ -7,15 +7,19 @@ export interface User {
   branchId: string | null
   branchName: string | null
   branchCode?: string | null
+  branchType?: BusinessType | null
   isActive?: boolean
   branch?: { id: string; code: string; name: string } | null
   createdAt?: string
 }
 
+export type BusinessType = 'TICKETING' | 'DRIVING_SCHOOL' | 'SALON'
+
 export interface Branch {
   id: string
   code: string
   name: string
+  businessType: BusinessType
   address?: string | null
   phone?: string | null
   isActive: boolean
@@ -24,7 +28,7 @@ export interface Branch {
 }
 
 export type ReportStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
-export type Category = 'TICKETING' | 'BILLS' | 'NBI' | 'PRINTING' | 'OTHER'
+export type Category = 'TICKETING' | 'BILLS' | 'NBI' | 'PRINTING' | 'DRIVING' | 'SALON' | 'OTHER'
 
 export interface ReportItem {
   id?: string
@@ -40,6 +44,14 @@ export interface ExpenseRow {
   category: string
   description: string
   amount: number
+}
+
+/** First Time Job Seeker (RA 11261) — free NBI clearance, recorded for compliance. */
+export interface FtjsApplicant {
+  id?: string
+  fullName: string
+  contactNumber: string | null
+  address: string | null
 }
 
 export interface Report {
@@ -75,6 +87,7 @@ export interface Report {
   reviewedBy?: { id?: string; fullName: string } | null
   items?: ReportItem[]
   expenses?: ExpenseRow[]
+  ftjsApplicants?: FtjsApplicant[]
 }
 
 export interface Noti {

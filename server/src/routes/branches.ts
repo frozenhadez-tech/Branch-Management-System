@@ -11,6 +11,7 @@ router.use(requireAuth)
 const branchSchema = z.object({
   code: z.string().trim().min(2).max(10),
   name: z.string().trim().min(2),
+  businessType: z.enum(['TICKETING', 'DRIVING_SCHOOL', 'SALON']).default('TICKETING'),
   address: z.string().trim().optional().nullable(),
   phone: z.string().trim().optional().nullable(),
 })

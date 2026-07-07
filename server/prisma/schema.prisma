@@ -14,6 +14,7 @@ model Branch {
   id            String         @id @default(cuid())
   code          String         @unique
   name          String
+  businessType  String         @default("TICKETING") // TICKETING | DRIVING_SCHOOL | SALON
   address       String?
   phone         String?
   isActive      Boolean        @default(true)
@@ -81,11 +82,23 @@ model DailyReport {
   depositDifference Float     @default(0) // depositAmount - cashToDeposit
   discrepancyReason String?
 
-  items    ReportItem[]
-  expenses Expense[]
+  items          ReportItem[]
+  expenses       Expense[]
+  ftjsApplicants FtjsApplicant[]
 
   @@unique([branchId, reportDate])
   @@index([reportDate])
+}
+
+// First Time Job Seekers (RA 11261) — NBI clearance is free, but each
+// applicant is recorded for reporting/compliance.
+model FtjsApplicant {
+  id            String      @id @default(cuid())
+  reportId      String
+  report        DailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  fullName      String
+  contactNumber String?
+  address       String?
 }
 
 model ReportItem {

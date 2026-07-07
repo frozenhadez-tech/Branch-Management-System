@@ -19,18 +19,58 @@ const pick = <T,>(arr: T[]) => arr[rand(0, arr.length - 1)]
 
 const BANKS = ['BDO', 'BPI', 'Landbank', 'Metrobank']
 
-function makeItems(scale: number): ItemInput[] {
+function makeItems(scale: number, businessType: string): ItemInput[] {
   const items: ItemInput[] = []
   const add = (category: string, service: string, transactions: number, amount: number, serviceFee = 0) => {
     if (transactions > 0) items.push({ category, service, transactions, amount: r2(amount), serviceFee: r2(serviceFee) })
   }
 
-  const airline = rand(0, Math.round(2 * scale))
-  add('TICKETING', 'Airline Tickets', airline, airline * rand(2800, 5600))
-  const ferry = rand(0, Math.round(4 * scale))
-  add('TICKETING', 'Ferry Tickets', ferry, ferry * rand(900, 1600))
-  const bus = rand(0, Math.round(3 * scale))
-  add('TICKETING', 'Bus Tickets', bus, bus * rand(350, 750))
+  if (businessType === 'DRIVING_SCHOOL') {
+    const tdc = rand(0, Math.round(5 * scale))
+    add('DRIVING', 'Theoretical Driving Course (TDC)', tdc, tdc * rand(1500, 2000))
+    const pdcMc = rand(0, Math.round(3 * scale))
+    add('DRIVING', 'Practical Driving Course — Motorcycle', pdcMc, pdcMc * rand(2500, 3500))
+    const pdcCar = rand(0, Math.round(3 * scale))
+    add('DRIVING', 'Practical Driving Course — Car', pdcCar, pdcCar * rand(4500, 6500))
+    if (chance(0.25)) {
+      const refresher = rand(1, 2)
+      add('DRIVING', 'Refresher Course', refresher, refresher * rand(1800, 2500))
+    }
+    if (chance(0.3)) {
+      const load = rand(2, 8)
+      add('OTHER', 'E-Loading', load, load * rand(30, 110), load * 3)
+    }
+    return items
+  }
+
+  if (businessType === 'SALON') {
+    const cuts = rand(3, Math.round(12 * scale))
+    add('SALON', 'Haircut', cuts, cuts * rand(120, 250))
+    const color = rand(0, Math.round(4 * scale))
+    add('SALON', 'Hair Color', color, color * rand(700, 1500))
+    const treat = rand(0, Math.round(3 * scale))
+    add('SALON', 'Hair Treatment', treat, treat * rand(400, 900))
+    const mani = rand(1, Math.round(7 * scale))
+    add('SALON', 'Manicure', mani, mani * rand(120, 200))
+    const pedi = rand(1, Math.round(6 * scale))
+    add('SALON', 'Pedicure', pedi, pedi * rand(150, 250))
+    if (chance(0.4)) {
+      const spa = rand(1, 4)
+      add('SALON', 'Foot Spa', spa, spa * rand(250, 450))
+    }
+    if (chance(0.2)) {
+      const retail = rand(1, 3)
+      add('OTHER', 'Hair Care Products', retail, retail * rand(150, 500))
+    }
+    return items
+  }
+
+  // Default: ticketing & payments branch
+  // Encoders — heads catered and ticket sales per encoder (stored under the TICKETING category)
+  for (const encoder of ['Riza S.', 'Ken D.', 'Liza M.']) {
+    const heads = rand(0, Math.round(4 * scale))
+    add('TICKETING', encoder, heads, heads * rand(700, 3200))
+  }
 
   const electric = rand(2, Math.round(9 * scale))
   add('BILLS', 'Electric Bills', electric, electric * rand(900, 2400), electric * 20)
@@ -58,6 +98,18 @@ function makeItems(scale: number): ItemInput[] {
     add('OTHER', 'PSA Assistance', psa, psa * 210, psa * 40)
   }
   return items
+}
+
+// First Time Job Seekers (RA 11261) — free NBI clearance, recorded per applicant
+function makeFtjs(businessType: string): { fullName: string; contactNumber: string; address: string }[] {
+  if (businessType !== 'TICKETING' || !chance(0.5)) return []
+  const names = ['Mark Anthony Reyes', 'Jenny Lopez', 'Carlo Mendoza', 'Grace Villanueva', 'Paolo Garcia', 'Kim Bautista']
+  const brgys = ['Brgy. Poblacion', 'Brgy. San Isidro', 'Brgy. Ilaya', 'Brgy. Bagumbayan', 'Brgy. Riverside']
+  return Array.from({ length: rand(1, 3) }, () => ({
+    fullName: pick(names),
+    contactNumber: `09${rand(15, 99)} ${rand(100, 999)} ${rand(1000, 9999)}`,
+    address: pick(brgys),
+  }))
 }
 
 function makeExpenses(): ExpenseInput[] {
@@ -91,16 +143,16 @@ async function main() {
   })
 
   const branchDefs = [
-    { code: 'BR01', name: 'Centro Branch', address: 'Rizal St., Poblacion', phone: '0917 111 1111', user: { username: 'maria', fullName: 'Maria Santos', email: 'centro@bms.local' }, scale: 1.3 },
-    { code: 'BR02', name: 'Bagumbayan Branch', address: 'National Hwy., Bagumbayan', phone: '0917 222 2222', user: { username: 'jose', fullName: 'Jose Ramirez', email: 'bagumbayan@bms.local' }, scale: 1.0 },
-    { code: 'BR03', name: 'Riverside Branch', address: 'Riverside Rd., Brgy. Ilaya', phone: '0917 333 3333', user: { username: 'ana', fullName: 'Ana Dela Cruz', email: 'riverside@bms.local' }, scale: 0.8 },
+    { code: 'BR01', name: 'Centro Branch', businessType: 'TICKETING', address: 'Rizal St., Poblacion', phone: '0917 111 1111', user: { username: 'maria', fullName: 'Maria Santos', email: 'centro@bms.local' }, scale: 1.3 },
+    { code: 'BR02', name: 'Bagumbayan Driving School', businessType: 'DRIVING_SCHOOL', address: 'National Hwy., Bagumbayan', phone: '0917 222 2222', user: { username: 'jose', fullName: 'Jose Ramirez', email: 'bagumbayan@bms.local' }, scale: 1.0 },
+    { code: 'BR03', name: 'Riverside Salon', businessType: 'SALON', address: 'Riverside Rd., Brgy. Ilaya', phone: '0917 333 3333', user: { username: 'ana', fullName: 'Ana Dela Cruz', email: 'riverside@bms.local' }, scale: 0.8 },
   ]
 
   const today = dayjs().format(DATE_FMT)
 
   for (const def of branchDefs) {
     const branch = await prisma.branch.create({
-      data: { code: def.code, name: def.name, address: def.address, phone: def.phone },
+      data: { code: def.code, name: def.name, businessType: def.businessType, address: def.address, phone: def.phone },
     })
     const user = await prisma.user.create({
       data: {
@@ -121,7 +173,7 @@ async function main() {
       // Riverside hasn't submitted today (demo of a "missing" report)
       if (back === 0 && def.code === 'BR03') continue
 
-      const items = makeItems(def.scale)
+      const items = makeItems(def.scale, def.businessType)
       const expenses = makeExpenses()
       const totals = computeTotals(items, expenses)
 
@@ -158,6 +210,7 @@ async function main() {
           discrepancyReason: short ? pick(['Short by coins — counting difference, reported to supervisor.', 'Customer underpayment discovered after closing; to be collected tomorrow.']) : null,
           items: { create: items },
           expenses: { create: expenses },
+          ftjsApplicants: { create: makeFtjs(def.businessType) },
         },
       })
     }
@@ -175,9 +228,9 @@ async function main() {
 
   console.log('Seed complete.')
   console.log('  Main Office : admin / admin123')
-  console.log('  Centro      : maria / branch123')
-  console.log('  Bagumbayan  : jose  / branch123')
-  console.log('  Riverside   : ana   / branch123  (no report today — demo)')
+  console.log('  Centro (Ticketing & Payments) : maria / branch123')
+  console.log('  Bagumbayan (Driving School)   : jose  / branch123')
+  console.log('  Riverside (Hair & Nail Salon) : ana   / branch123  (no report today — demo)')
 }
 
 main()

@@ -71,7 +71,7 @@ export default function Analytics() {
               sub={`${peso(cat('BILLS')?.volume ?? 0)} collected`}
             />
             <StatCard
-              label="Ticketing (this month)"
+              label="Encoders — heads (this month)"
               value={num(cat('TICKETING')?.transactions ?? 0)}
               sub={`${peso(cat('TICKETING')?.income ?? 0)} sales`}
             />
@@ -79,6 +79,16 @@ export default function Analytics() {
               label="Printing (this month)"
               value={num(cat('PRINTING')?.transactions ?? 0)}
               sub={`${peso(cat('PRINTING')?.income ?? 0)} sales`}
+            />
+            <StatCard
+              label="Driving School (this month)"
+              value={num(cat('DRIVING')?.transactions ?? 0)}
+              sub={`${peso(cat('DRIVING')?.income ?? 0)} course fees`}
+            />
+            <StatCard
+              label="Salon (this month)"
+              value={num(cat('SALON')?.transactions ?? 0)}
+              sub={`${peso(cat('SALON')?.income ?? 0)} sales`}
             />
           </div>
 
@@ -174,8 +184,10 @@ export default function Analytics() {
               <Select value={expCategory} onChange={(e) => setExpCategory(e.target.value)} className="w-auto">
                 <option value="NBI">NBI Clearance Report</option>
                 <option value="BILLS">Bills Payment Report</option>
-                <option value="TICKETING">Ticketing Report</option>
+                <option value="TICKETING">Encoders Report</option>
                 <option value="PRINTING">Printing Report</option>
+                <option value="DRIVING">Driving School Report</option>
+                <option value="SALON">Salon Report</option>
                 <option value="OTHER">Other Income Report</option>
               </Select>
               <Button variant="secondary" disabled={exporting} onClick={() => exportCategory('xlsx')}>

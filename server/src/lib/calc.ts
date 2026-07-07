@@ -1,8 +1,12 @@
-export const CATEGORIES = ['TICKETING', 'BILLS', 'NBI', 'PRINTING', 'OTHER'] as const
+export const CATEGORIES = ['TICKETING', 'BILLS', 'NBI', 'PRINTING', 'DRIVING', 'SALON', 'OTHER'] as const
 export type Category = (typeof CATEGORIES)[number]
 
+/** Branch business types — each one reports a different set of categories. */
+export const BUSINESS_TYPES = ['TICKETING', 'DRIVING_SCHOOL', 'SALON'] as const
+export type BusinessType = (typeof BUSINESS_TYPES)[number]
+
 /** Categories where `amount` is business income (sales). */
-export const INCOME_CATEGORIES: Category[] = ['TICKETING', 'PRINTING', 'OTHER']
+export const INCOME_CATEGORIES: Category[] = ['TICKETING', 'PRINTING', 'DRIVING', 'SALON', 'OTHER']
 /** Categories where `amount` is pass-through money collected for a third party. */
 export const COLLECTION_CATEGORIES: Category[] = ['BILLS', 'NBI']
 

@@ -121,7 +121,7 @@ router.get(
       }
     }
 
-    const INCOME = ['TICKETING', 'PRINTING', 'OTHER']
+    const INCOME = ['TICKETING', 'PRINTING', 'DRIVING', 'SALON', 'OTHER']
     const catMap = new Map<string, { category: string; transactions: number; income: number; volume: number }>()
     for (const it of items) {
       const c = catMap.get(it.category) ?? { category: it.category, transactions: 0, income: 0, volume: 0 }

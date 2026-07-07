@@ -1,9 +1,9 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { FormEvent, Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Camera, Plus, Trash2 } from 'lucide-react'
 import { api, errMsg } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
-import { BANKS, CATEGORY_META, EXPENSE_CATEGORIES, type CategoryMeta } from '../lib/constants'
+import { BANKS, EXPENSE_CATEGORIES, categoriesFor, type CategoryMeta } from '../lib/constants'
 import { peso, todayStr, fmtDate } from '../lib/format'
 import type { Category, Report, ReportItem } from '../lib/types'
 import {
@@ -31,6 +31,11 @@ interface ExpRow {
   description: string
   amount: string
 }
+interface FtjsRow {
+  fullName: string
+  contactNumber: string
+  address: string
+}
 
 const parseNum = (s: string) => {
   const n = parseFloat(s)
@@ -46,12 +51,13 @@ const toRow = (i: ReportItem): Row => ({
 })
 const blankRow = (service = ''): Row => ({ service, transactions: '', amount: '', serviceFee: '' })
 
-function buildRows(rep: Report | null): Record<Category, Row[]> {
+function buildRows(rep: Report | null, metas: CategoryMeta[]): Record<Category, Row[]> {
   const out = {} as Record<Category, Row[]>
-  for (const meta of CATEGORY_META) {
+  for (const meta of metas) {
     const items = rep?.items?.filter((i) => i.category === meta.key) ?? []
     if (meta.allowCustom) {
-      out[meta.key] = items.length ? items.map(toRow) : meta.services.map((s) => blankRow(s))
+      const defaults = meta.services.length ? meta.services.map((s) => blankRow(s)) : [blankRow()]
+      out[meta.key] = items.length ? items.map(toRow) : defaults
     } else {
       const base = meta.services.map((s) => {
         const it = items.find((i) => i.service === s)
@@ -66,6 +72,7 @@ function buildRows(rep: Report | null): Record<Category, Row[]> {
 
 export default function DailyReportForm() {
   const { user } = useAuth()
+  const metas = useMemo(() => categoriesFor(user?.branchType), [user?.branchType])
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const date = params.get('date') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('date')!) ? params.get('date')! : todayStr()
@@ -76,8 +83,9 @@ export default function DailyReportForm() {
   const [busy, setBusy] = useState(false)
 
   const [staffName, setStaffName] = useState(user?.fullName ?? '')
-  const [rows, setRows] = useState<Record<Category, Row[]>>(() => buildRows(null))
+  const [rows, setRows] = useState<Record<Category, Row[]>>(() => buildRows(null, metas))
   const [expenses, setExpenses] = useState<ExpRow[]>([])
+  const [ftjs, setFtjs] = useState<FtjsRow[]>([])
   const [remarks, setRemarks] = useState('')
   const [withDeposit, setWithDeposit] = useState(true)
   const [deposit, setDeposit] = useState({ amount: '', bankName: '', depositDate: date, depositTime: '', referenceNumber: '' })
@@ -87,11 +95,14 @@ export default function DailyReportForm() {
   const hydrate = useCallback(
     (rep: Report | null) => {
       setExisting(rep)
-      setRows(buildRows(rep))
+      setRows(buildRows(rep, metas))
       setStaffName(rep?.staffName ?? user?.fullName ?? '')
       setRemarks(rep?.remarks ?? '')
       setExpenses(
         rep?.expenses?.map((e) => ({ category: e.category, description: e.description, amount: String(e.amount) })) ?? [],
+      )
+      setFtjs(
+        rep?.ftjsApplicants?.map((f) => ({ fullName: f.fullName, contactNumber: f.contactNumber ?? '', address: f.address ?? '' })) ?? [],
       )
       setWithDeposit(rep ? rep.depositAmount != null : true)
       setDeposit({
@@ -104,7 +115,7 @@ export default function DailyReportForm() {
       setDiscrepancyReason(rep?.discrepancyReason ?? '')
       setSlipFile(null)
     },
-    [date, user?.fullName],
+    [date, user?.fullName, metas],
   )
 
   useEffect(() => {
@@ -136,8 +147,8 @@ export default function DailyReportForm() {
     let collections = 0
     let fees = 0
     let txns = 0
-    for (const meta of CATEGORY_META) {
-      for (const row of rows[meta.key]) {
+    for (const meta of metas) {
+      for (const row of rows[meta.key] ?? []) {
         const amt = parseNum(row.amount)
         const fee = parseNum(row.serviceFee)
         if (meta.key === 'BILLS' || meta.key === 'NBI') collections += amt
@@ -151,7 +162,7 @@ export default function DailyReportForm() {
     const cashOnHand = r2(incomeSales + collections + fees)
     const cashToDeposit = r2(cashOnHand - expensesTotal)
     return { gross, fees: r2(fees), collections: r2(collections), txns, cashOnHand, expensesTotal: r2(expensesTotal), cashToDeposit }
-  }, [rows, expenses])
+  }, [rows, expenses, metas])
 
   const depositAmt = withDeposit ? parseNum(deposit.amount) : null
   const difference = depositAmt == null ? 0 : r2(depositAmt - totals.cashToDeposit)
@@ -168,8 +179,8 @@ export default function DailyReportForm() {
     }
     setBusy(true)
     try {
-      const items = CATEGORY_META.flatMap((meta) =>
-        rows[meta.key]
+      const items = metas.flatMap((meta) =>
+        (rows[meta.key] ?? [])
           .filter((r) => r.service.trim() && (parseNum(r.transactions) > 0 || parseNum(r.amount) > 0 || parseNum(r.serviceFee) > 0))
           .map((r) => ({
             category: meta.key,
@@ -187,6 +198,9 @@ export default function DailyReportForm() {
         expenses: expenses
           .filter((e) => e.description.trim() && parseNum(e.amount) > 0)
           .map((e) => ({ category: e.category || 'Miscellaneous', description: e.description.trim(), amount: r2(parseNum(e.amount)) })),
+        ftjs: ftjs
+          .filter((f) => f.fullName.trim())
+          .map((f) => ({ fullName: f.fullName.trim(), contactNumber: f.contactNumber.trim() || null, address: f.address.trim() || null })),
         deposit: withDeposit
           ? {
               amount: r2(parseNum(deposit.amount)),
@@ -300,15 +314,86 @@ export default function DailyReportForm() {
             </div>
           </Card>
 
-          {CATEGORY_META.map((meta) => (
-            <CategoryCard
-              key={meta.key}
-              meta={meta}
-              rows={rows[meta.key]}
-              onChange={(idx, patch) => setRow(meta.key, idx, patch)}
-              onAdd={() => addRow(meta.key)}
-              onRemove={(idx) => removeRow(meta.key, idx)}
-            />
+          {metas.map((meta) => (
+            <Fragment key={meta.key}>
+              <CategoryCard
+                meta={meta}
+                rows={rows[meta.key] ?? []}
+                onChange={(idx, patch) => setRow(meta.key, idx, patch)}
+                onAdd={() => addRow(meta.key)}
+                onRemove={(idx) => removeRow(meta.key, idx)}
+              />
+              {meta.key === 'NBI' && (
+                <Card
+                  title={
+                    <span>
+                      First Time Job Seekers{' '}
+                      <span className="ml-1 text-xs font-normal text-inkmuted">
+                        Free NBI clearance (RA 11261) — record each applicant's details
+                      </span>
+                    </span>
+                  }
+                  action={
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setFtjs((x) => [...x, { fullName: '', contactNumber: '', address: '' }])}
+                    >
+                      <Plus size={14} /> Add applicant
+                    </Button>
+                  }
+                >
+                  {ftjs.length === 0 ? (
+                    <p className="text-sm text-inkmuted">No first-time jobseeker applicants today.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <div className="min-w-[30rem]">
+                        <div className="mb-1.5 grid grid-cols-[1fr_9rem_1fr_2rem] items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-inkmuted">
+                          <span>Applicant name</span>
+                          <span>Contact number</span>
+                          <span>Address</span>
+                          <span />
+                        </div>
+                        <div className="space-y-1.5">
+                          {ftjs.map((f, i) => (
+                            <div key={i} className="grid grid-cols-[1fr_9rem_1fr_2rem] items-center gap-2">
+                              <Input
+                                placeholder="Full name"
+                                value={f.fullName}
+                                onChange={(e) => setFtjs((x) => x.map((row, j) => (j === i ? { ...row, fullName: e.target.value } : row)))}
+                              />
+                              <Input
+                                placeholder="e.g. 0917 000 0000"
+                                value={f.contactNumber}
+                                onChange={(e) => setFtjs((x) => x.map((row, j) => (j === i ? { ...row, contactNumber: e.target.value } : row)))}
+                              />
+                              <Input
+                                placeholder="Barangay / municipality"
+                                value={f.address}
+                                onChange={(e) => setFtjs((x) => x.map((row, j) => (j === i ? { ...row, address: e.target.value } : row)))}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setFtjs((x) => x.filter((_, j) => j !== i))}
+                                className="rounded p-1.5 text-inkmuted hover:bg-clay-100 hover:text-clay-600"
+                                aria-label="Remove applicant"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="pt-2 text-right text-xs font-semibold text-pine-800">
+                          {ftjs.filter((f) => f.fullName.trim()).length} first-time jobseeker
+                          {ftjs.filter((f) => f.fullName.trim()).length === 1 ? '' : 's'} recorded — ₱0.00 (free)
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              )}
+            </Fragment>
           ))}
 
           <Card
@@ -520,7 +605,7 @@ function CategoryCard({
       action={
         meta.allowCustom ? (
           <Button type="button" variant="secondary" size="sm" onClick={onAdd}>
-            <Plus size={14} /> Add service
+            <Plus size={14} /> Add {(meta.nameLabel ?? 'service').toLowerCase()}
           </Button>
         ) : undefined
       }
@@ -533,7 +618,7 @@ function CategoryCard({
               hasFee ? 'grid-cols-[1fr_5rem_7rem_7rem_2rem]' : 'grid-cols-[1fr_5rem_7rem_2rem]',
             )}
           >
-            <span>Service</span>
+            <span>{meta.nameLabel ?? 'Service'}</span>
             <span className="text-right">{meta.txnLabel}</span>
             <span className="text-right">{meta.amountLabel}</span>
             {hasFee && <span className="text-right">{meta.feeLabel}</span>}
@@ -551,7 +636,7 @@ function CategoryCard({
                   )}
                 >
                   {custom ? (
-                    <Input value={row.service} placeholder="Service name" onChange={(e) => onChange(i, { service: e.target.value })} />
+                    <Input value={row.service} placeholder={`${meta.nameLabel ?? 'Service'} name`} onChange={(e) => onChange(i, { service: e.target.value })} />
                   ) : (
                     <span className="truncate px-1 text-sm font-medium text-ink">{row.service}</span>
                   )}

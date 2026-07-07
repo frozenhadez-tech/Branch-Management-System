@@ -16,24 +16,22 @@ Then open **http://localhost:5173**.
 
 ### Demo accounts
 
-| Role                    | Username | Password    |
-| ----------------------- | -------- | ----------- |
-| Main Office (admin)     | `admin`  | `admin123`  |
-| Centro Branch           | `maria`  | `branch123` |
-| Bagumbayan Branch       | `jose`   | `branch123` |
-| Riverside Branch        | `ana`    | `branch123` |
+| Role                                     | Username | Password    |
+| ---------------------------------------- | -------- | ----------- |
+| Main Office (admin)                      | `admin`  | `admin123`  |
+| Centro Branch (Ticketing & Payments)     | `maria`  | `branch123` |
+| Bagumbayan Driving School                | `jose`   | `branch123` |
+| Riverside Salon (Hair & Nail)            | `ana`    | `branch123` |
 
 The seed creates ~2 weeks of realistic reports. Riverside has intentionally **not** submitted today's report so you can see missing-report tracking, reminders, and the submission flow. Re-run the seed anytime with `npm run seed` inside `server/` (wipes and recreates demo data). Remove the demo-accounts box from the login page in `client/src/pages/Login.tsx` before going live.
 
 ## What's inside
 
 ### Branch users can
-- Submit **one report per business day** with per-service lines:
-  - **Ticketing** (airline / ferry / bus / other) — transactions & sales
-  - **Bills Payment** (electric, water, internet, government) — transactions, collections & service fees
-  - **NBI Clearance** — applicants, processing fees & service fees
-  - **Printing & Photocopy** (B&W, colored, photocopy, scanning, lamination, ID picture)
-  - **Other Income** — custom services (passport assistance, PSA, insurance, e-loading, …)
+- Submit **one report per business day**. Each branch has a **business type** that decides which service sections it reports:
+  - **Ticketing & Payments** branches: **Encoders** (one row per encoder: heads catered & ticket sales), **NBI Clearance** (applicants, processing & service fees), **Bills Payment** (collections & service fees), **Printing & Photocopy**, **Other Income**
+  - **Driving School** branches: **Courses** (TDC / PDC motorcycle / PDC car / refresher — students & course fees), **Other Income**
+  - **Hair & Nail Salon** branches: **Salon services** (haircut, color, treatment, manicure, pedicure, … — clients & sales), **Other Income**
 - Record optional **expenses** and **daily remarks**
 - Record the **bank deposit** (amount, bank, date/time, reference no.) and upload a **deposit slip** (JPG/PNG/PDF, max 10 MB)
 - See a live **cash reconciliation receipt** while typing: cash on hand − expenses = cash to deposit vs. actual deposit. Any shortage/overage **requires a written explanation** before the report can be submitted

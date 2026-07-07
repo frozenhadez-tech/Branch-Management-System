@@ -23,6 +23,7 @@ const safeUser = (u: UserWithBranch) => ({
   branchId: u.branchId,
   branchName: u.branch?.name ?? null,
   branchCode: u.branch?.code ?? null,
+  branchType: u.branch?.businessType ?? null,
 })
 
 const authedFromDb = (u: UserWithBranch) => ({

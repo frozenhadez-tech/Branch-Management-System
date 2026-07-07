@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Building2, Plus } from 'lucide-react'
 import { api, errMsg } from '../lib/api'
-import type { Branch } from '../lib/types'
+import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS } from '../lib/constants'
+import type { Branch, BusinessType } from '../lib/types'
 import {
   Badge,
   Button,
@@ -12,13 +13,14 @@ import {
   Input,
   Modal,
   PageHeader,
+  Select,
   Spinner,
   TableShell,
   Td,
   Th,
 } from '../components/ui'
 
-const emptyForm = { code: '', name: '', address: '', phone: '' }
+const emptyForm = { code: '', name: '', businessType: 'TICKETING' as BusinessType, address: '', phone: '' }
 
 export default function BranchesPage() {
   const [branches, setBranches] = useState<Branch[] | null>(null)
@@ -45,7 +47,7 @@ export default function BranchesPage() {
   }
   const openEdit = (b: Branch) => {
     setEditing(b)
-    setForm({ code: b.code, name: b.name, address: b.address ?? '', phone: b.phone ?? '' })
+    setForm({ code: b.code, name: b.name, businessType: b.businessType ?? 'TICKETING', address: b.address ?? '', phone: b.phone ?? '' })
     setModalError(null)
     setOpen(true)
   }
@@ -102,6 +104,7 @@ export default function BranchesPage() {
               <tr>
                 <Th>Code</Th>
                 <Th>Branch</Th>
+                <Th>Business</Th>
                 <Th>Address</Th>
                 <Th>Phone</Th>
                 <Th right>Users</Th>
@@ -118,6 +121,9 @@ export default function BranchesPage() {
                     <span className="flex items-center gap-2 font-medium">
                       <Building2 size={15} className="text-pine-400" /> {b.name}
                     </span>
+                  </Td>
+                  <Td>
+                    <Badge tone="gray">{BUSINESS_TYPE_LABELS[b.businessType] ?? b.businessType}</Badge>
                   </Td>
                   <Td className="text-inkmuted">{b.address || '—'}</Td>
                   <Td className="tnum text-inkmuted">{b.phone || '—'}</Td>
@@ -166,6 +172,15 @@ export default function BranchesPage() {
               <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
             </Field>
           </div>
+          <Field label="Business type" required hint="Controls which services this branch reports daily">
+            <Select value={form.businessType} onChange={(e) => setForm((f) => ({ ...f, businessType: e.target.value as BusinessType }))}>
+              {BUSINESS_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="Address">
             <Input value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
           </Field>

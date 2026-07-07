@@ -162,7 +162,7 @@ export default function ReportDetailPage() {
               <TableShell>
                 <thead>
                   <tr>
-                    <Th>Service</Th>
+                    <Th>{meta.nameLabel ?? 'Service'}</Th>
                     <Th right>{meta.txnLabel}</Th>
                     <Th right>{meta.amountLabel}</Th>
                     {meta.feeLabel && <Th right>{meta.feeLabel}</Th>}
@@ -181,6 +181,39 @@ export default function ReportDetailPage() {
               </TableShell>
             </Card>
           ))}
+
+          {(report.ftjsApplicants?.length ?? 0) > 0 && (
+            <Card
+              title={
+                <span>
+                  First Time Job Seekers{' '}
+                  <span className="ml-1 text-xs font-normal text-inkmuted">Free NBI clearance (RA 11261)</span>
+                </span>
+              }
+            >
+              <TableShell>
+                <thead>
+                  <tr>
+                    <Th>Applicant name</Th>
+                    <Th>Contact number</Th>
+                    <Th>Address</Th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-pine-900/5">
+                  {report.ftjsApplicants!.map((f, i) => (
+                    <tr key={i}>
+                      <Td className="font-medium">{f.fullName}</Td>
+                      <Td className="tnum">{f.contactNumber || '—'}</Td>
+                      <Td className="text-inkmuted">{f.address || '—'}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableShell>
+              <p className="mt-2 text-right text-xs font-semibold text-pine-800">
+                {report.ftjsApplicants!.length} applicant{report.ftjsApplicants!.length === 1 ? '' : 's'} — ₱0.00 (free)
+              </p>
+            </Card>
+          )}
 
           {(report.expenses?.length ?? 0) > 0 && (
             <Card title="Expenses">

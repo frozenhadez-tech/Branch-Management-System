@@ -19,7 +19,7 @@ router.use(requireAuth)
 const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
 
 const itemSchema = z.object({
-  category: z.enum(['TICKETING', 'BILLS', 'NBI', 'PRINTING', 'OTHER']),
+  category: z.enum(['TICKETING', 'BILLS', 'NBI', 'PRINTING', 'DRIVING', 'SALON', 'OTHER']),
   service: z.string().trim().min(1, 'Service name is required'),
   transactions: z.coerce.number().int().min(0),
   amount: z.coerce.number().min(0),
@@ -40,12 +40,20 @@ const depositSchema = z.object({
   referenceNumber: z.string().trim().optional().nullable(),
 })
 
+// First Time Job Seekers (RA 11261) — free NBI clearance, recorded for compliance
+const ftjsSchema = z.object({
+  fullName: z.string().trim().min(1, 'Applicant name is required').max(120),
+  contactNumber: z.string().trim().max(30).optional().nullable(),
+  address: z.string().trim().max(250).optional().nullable(),
+})
+
 const reportBodySchema = z.object({
   reportDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   staffName: z.string().trim().min(1, 'Staff name is required'),
   remarks: z.string().trim().max(2000).optional().nullable(),
   items: z.array(itemSchema),
   expenses: z.array(expenseSchema).default([]),
+  ftjs: z.array(ftjsSchema).default([]),
   deposit: depositSchema.optional().nullable(),
   discrepancyReason: z.string().trim().max(500).optional().nullable(),
 })
@@ -69,6 +77,7 @@ const reportInclude = {
   reviewedBy: { select: { id: true, fullName: true } },
   items: true,
   expenses: true,
+  ftjsApplicants: true,
 } as const
 
 // ---------- list ----------
@@ -241,6 +250,7 @@ router.post(
         discrepancyReason: body.discrepancyReason?.trim() || null,
         items: { create: items },
         expenses: { create: body.expenses },
+        ftjsApplicants: { create: body.ftjs },
       },
       include: reportInclude,
     })
@@ -289,9 +299,10 @@ router.put(
     const dateStr = fromDbDate(existing.reportDate)
     const wasRejected = existing.status === 'REJECTED'
 
-    const [, , report] = await prisma.$transaction([
+    const [, , , report] = await prisma.$transaction([
       prisma.reportItem.deleteMany({ where: { reportId: existing.id } }),
       prisma.expense.deleteMany({ where: { reportId: existing.id } }),
+      prisma.ftjsApplicant.deleteMany({ where: { reportId: existing.id } }),
       prisma.dailyReport.update({
         where: { id: existing.id },
         data: {
@@ -311,6 +322,7 @@ router.put(
           discrepancyReason: body.discrepancyReason?.trim() || null,
           items: { create: items },
           expenses: { create: body.expenses },
+          ftjsApplicants: { create: body.ftjs },
         },
         include: reportInclude,
       }),
