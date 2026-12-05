@@ -14,7 +14,9 @@ npm run dev        # starts API (http://localhost:4000) and web app (http://loca
 
 Then open **http://localhost:5173**.
 
-### Demo accounts
+#On Windows you can instead double-click **`start-app.bat`**: it installs everything on first run, applies database changes, adds the demo food branch and the Café Amor equipment list if they are missing (never overwriting existing counts), then starts the app and opens the browser.
+
+## Demo accounts
 
 | Role                                     | Username | Password    |
 | ---------------------------------------- | -------- | ----------- |
