@@ -144,6 +144,11 @@ export const categoriesFor = (businessType?: string | null): CategoryMeta[] => {
   return CATEGORY_META.filter((m) => keys.includes(m.key))
 }
 
+export const STOCK_UNITS = ['kg', 'g', 'L', 'mL', 'pcs', 'packs', 'bottles', 'cans', 'trays', 'sacks']
+
+/** Fired after any stock change so the top-bar low-stock alert refreshes immediately. */
+export const STOCK_CHANGED_EVENT = 'bms:stock-changed'
+
 export const EXPENSE_CATEGORIES = ['Supplies', 'Transportation', 'Repairs', 'Internet', 'Miscellaneous']
 
 export const BANKS = ['BDO', 'BPI', 'Metrobank', 'Landbank', 'PNB', 'Security Bank', 'UnionBank', 'RCBC']

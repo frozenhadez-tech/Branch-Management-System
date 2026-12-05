@@ -12,6 +12,7 @@ import dashboardRoutes from './routes/dashboard'
 import notificationRoutes from './routes/notifications'
 import auditRoutes from './routes/audit'
 import exportRoutes from './routes/exports'
+import inventoryRoutes from './routes/inventory'
 
 const app = express()
 // Behind a reverse proxy in production, so rate limits see the real client IP.
@@ -34,6 +35,7 @@ app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/audit', auditRoutes)
 app.use('/api/exports', exportRoutes)
+app.use('/api/inventory', inventoryRoutes)
 
 app.use(errorHandler)
 

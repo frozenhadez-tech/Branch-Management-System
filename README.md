@@ -39,6 +39,7 @@ The seed creates ~2 weeks of realistic reports. Riverside has intentionally **no
 - See a live **cash reconciliation receipt** while typing: cash on hand − expenses = cash to deposit vs. actual deposit. Any shortage/overage **requires a written explanation** before the report can be submitted
 - Edit their report **until it is approved**; rejected reports can be corrected and resubmitted
 - View their own history, monthly summaries, and notifications (rejections, reminders)
+- **Food & Beverage branches:** keep a **Kitchen Stock** list of ingredients (quantity, unit, and an alert level). A **Low stock** button in the top bar shows how many ingredients are short and lists them; crossing the alert level also sends a notification to the branch and the Main Office
 
 ### The Main Office can
 - Live dashboard: today's sales, deposits, transactions, pending reviews, **missing reports**, per-branch submissions, top/bottom branch, 30-day sales chart
@@ -48,6 +49,7 @@ The seed creates ~2 weeks of realistic reports. Riverside has intentionally **no
 - Filter reports by branch / status / deposit status / date range
 - Export **Excel & PDF**: detailed, grouped by day/month/branch, and per-category (NBI, Bills, Ticketing, …)
 - Manage branches and users (create, edit, deactivate, reset passwords)
+- See and update the **Kitchen Stock** of every food branch, and get low-stock alerts for all of them
 - Full **audit log**: logins, submissions, edits, approvals, uploads, exports
 
 ### Notifications
