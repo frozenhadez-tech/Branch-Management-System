@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { api, errMsg } from '../lib/api'
+import { api, errMsg, TOKEN_KEY } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { Badge, Button, Card, ErrorBanner, Field, Input, PageHeader, SuccessBanner } from '../components/ui'
 
@@ -19,8 +19,10 @@ export default function SettingsPage() {
     if (next !== confirm) return setError('New passwords do not match.')
     setBusy(true)
     try {
-      await api.post('/auth/change-password', { currentPassword: current, newPassword: next })
-      setSuccess('Password updated.')
+      const r = await api.post('/auth/change-password', { currentPassword: current, newPassword: next })
+      // Old tokens are revoked on the server; continue this session with the new one.
+      if (r.data.token) localStorage.setItem(TOKEN_KEY, r.data.token)
+      setSuccess('Password updated. Other devices have been signed out.')
       setCurrent('')
       setNext('')
       setConfirm('')

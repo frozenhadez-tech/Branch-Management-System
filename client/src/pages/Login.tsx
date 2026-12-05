@@ -183,7 +183,7 @@ export default function Login() {
             </form>
           )}
 
-          {!forgotMode && (
+          {import.meta.env.DEV && !forgotMode && (
             <div className="mt-8 rounded-xl border border-dashed border-pine-900/20 bg-cream p-4">
               <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-inkmuted">
                 <ScanLine size={13} /> Demo accounts

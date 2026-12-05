@@ -1,5 +1,6 @@
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
 import fs from 'fs'
 import { config } from './config'
 import { errorHandler } from './lib/errors'
@@ -13,11 +14,16 @@ import auditRoutes from './routes/audit'
 import exportRoutes from './routes/exports'
 
 const app = express()
-app.use(cors())
+// Behind a reverse proxy in production, so rate limits see the real client IP.
+if (config.isProd) app.set('trust proxy', 1)
+app.disable('x-powered-by')
+app.use(helmet())
+app.use(cors({ origin: config.corsOrigins }))
 app.use(express.json({ limit: '2mb' }))
 
+// Deposit slips are NOT served statically: they go through the authenticated
+// GET /api/reports/:id/slip route so only the owning branch and admins can read them.
 fs.mkdirSync(config.uploadDir, { recursive: true })
-app.use('/uploads', express.static(config.uploadDir))
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authRoutes)

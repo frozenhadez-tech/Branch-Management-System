@@ -354,61 +354,126 @@ router.put(
 )
 
 // ---------- deposit slip upload ----------
+// The stored extension is derived from the validated file type, never from the
+// uploaded filename, and the file's first bytes are checked after upload. This
+// stops e.g. an .html file being uploaded with a fake "image/jpeg" label.
+const SLIP_TYPES: Record<string, { ext: string; magic: number[] }> = {
+  'image/jpeg': { ext: '.jpg', magic: [0xff, 0xd8, 0xff] },
+  'image/png': { ext: '.png', magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  'application/pdf': { ext: '.pdf', magic: [0x25, 0x50, 0x44, 0x46, 0x2d] }, // %PDF-
+}
+const EXT_CONTENT_TYPE: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.pdf': 'application/pdf',
+}
+
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, config.uploadDir),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg'
-    cb(null, `slip-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`)
+    const ext = SLIP_TYPES[file.mimetype]?.ext ?? '.bin'
+    cb(null, `slip-${Date.now()}-${crypto.randomBytes(16).toString('hex')}${ext}`)
   },
 })
 const upload = multer({
   storage,
-  limits: { fileSize: config.maxUploadBytes },
+  limits: { fileSize: config.maxUploadBytes, files: 1 },
   fileFilter: (_req, file, cb) => {
-    if (['image/jpeg', 'image/png', 'application/pdf'].includes(file.mimetype)) cb(null, true)
+    if (SLIP_TYPES[file.mimetype]) cb(null, true)
     else cb(new ApiError(400, 'Only JPG, PNG, or PDF files are accepted.'))
   },
 })
+
+async function hasMagicBytes(filePath: string, magic: number[]): Promise<boolean> {
+  const fh = await fs.promises.open(filePath, 'r')
+  try {
+    const buf = Buffer.alloc(magic.length)
+    const { bytesRead } = await fh.read(buf, 0, magic.length, 0)
+    return bytesRead === magic.length && magic.every((b, i) => buf[i] === b)
+  } finally {
+    await fh.close()
+  }
+}
+
+const removeFile = (filePath: string) => fs.promises.unlink(filePath).catch(() => {})
 
 router.post(
   '/:id/slip',
   requireBranch,
   upload.single('file'),
   ah(async (req, res) => {
+    // multer has already written the file, so every failure path must delete it.
+    try {
+      const report = await prisma.dailyReport.findUnique({
+        where: { id: req.params.id },
+        include: { branch: true },
+      })
+      if (!report || report.branchId !== req.user!.branchId) throw new ApiError(404, 'Report not found.')
+      if (report.status === 'APPROVED') throw new ApiError(400, 'This report is already approved.')
+      if (!req.file) throw new ApiError(400, 'No file was uploaded.')
+
+      const type = SLIP_TYPES[req.file.mimetype]
+      if (!type || !(await hasMagicBytes(req.file.path, type.magic))) {
+        throw new ApiError(400, 'That file is not a valid JPG, PNG, or PDF.')
+      }
+
+      const updated = await prisma.dailyReport.update({
+        where: { id: report.id },
+        data: {
+          depositSlipPath: `/uploads/${req.file.filename}`,
+          depositSlipName: req.file.originalname.slice(0, 200),
+          depositUploadedAt: new Date(),
+        },
+        include: reportInclude,
+      })
+
+      if (report.depositSlipPath) {
+        await removeFile(path.join(config.uploadDir, path.basename(report.depositSlipPath)))
+      }
+
+      await notifyAdmins(
+        {
+          type: 'SLIP_UPLOADED',
+          title: 'Deposit slip uploaded',
+          message: `${report.branch.name} uploaded a deposit slip for ${fromDbDate(report.reportDate)}.`,
+          link: `/reports/${report.id}`,
+        },
+        report.branchId,
+      )
+      await audit(req.user!, 'DEPOSIT_UPLOAD', `Uploaded deposit slip for ${fromDbDate(report.reportDate)}`)
+      res.json(updated)
+    } catch (err) {
+      if (req.file && !res.headersSent) await removeFile(req.file.path)
+      throw err
+    }
+  }),
+)
+
+// ---------- deposit slip download (owning branch + admins only) ----------
+router.get(
+  '/:id/slip',
+  ah(async (req, res) => {
     const report = await prisma.dailyReport.findUnique({
       where: { id: req.params.id },
-      include: { branch: true },
+      select: { branchId: true, depositSlipPath: true },
     })
-    if (!report || report.branchId !== req.user!.branchId) throw new ApiError(404, 'Report not found.')
-    if (report.status === 'APPROVED') throw new ApiError(400, 'This report is already approved.')
-    if (!req.file) throw new ApiError(400, 'No file was uploaded.')
-
-    if (report.depositSlipPath) {
-      const old = path.join(config.uploadDir, path.basename(report.depositSlipPath))
-      fs.promises.unlink(old).catch(() => {})
+    if (!report || (req.user!.role === 'BRANCH' && report.branchId !== req.user!.branchId)) {
+      throw new ApiError(404, 'Report not found.')
     }
+    if (!report.depositSlipPath) throw new ApiError(404, 'No deposit slip has been uploaded.')
 
-    const updated = await prisma.dailyReport.update({
-      where: { id: report.id },
-      data: {
-        depositSlipPath: `/uploads/${req.file.filename}`,
-        depositSlipName: req.file.originalname,
-        depositUploadedAt: new Date(),
-      },
-      include: reportInclude,
-    })
+    // basename() guards against path traversal if a stored path was ever tampered with.
+    const fileName = path.basename(report.depositSlipPath)
+    const contentType = EXT_CONTENT_TYPE[path.extname(fileName).toLowerCase()]
+    const filePath = path.join(config.uploadDir, fileName)
+    if (!contentType || !fs.existsSync(filePath)) throw new ApiError(404, 'Deposit slip file is missing.')
 
-    await notifyAdmins(
-      {
-        type: 'SLIP_UPLOADED',
-        title: 'Deposit slip uploaded',
-        message: `${report.branch.name} uploaded a deposit slip for ${fromDbDate(report.reportDate)}.`,
-        link: `/reports/${report.id}`,
-      },
-      report.branchId,
-    )
-    await audit(req.user!, 'DEPOSIT_UPLOAD', `Uploaded deposit slip for ${fromDbDate(report.reportDate)}`)
-    res.json(updated)
+    res.setHeader('Content-Type', contentType)
+    res.setHeader('Content-Disposition', 'inline')
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+    fs.createReadStream(filePath).on('error', () => res.destroy()).pipe(res)
   }),
 )
 

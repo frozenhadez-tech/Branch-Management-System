@@ -8,7 +8,7 @@ Requires **Node.js 18+** (tested on Node 22).
 
 ```bash
 npm install        # root tooling (concurrently)
-npm run setup      # installs server + client deps, creates the SQLite DB, seeds demo data
+npm run setup      # creates server/.env (random JWT secret), installs deps, creates the SQLite DB, seeds demo data
 npm run dev        # starts API (http://localhost:4000) and web app (http://localhost:5173)
 ```
 
@@ -23,7 +23,7 @@ Then open **http://localhost:5173**.
 | Bagumbayan Driving School                | `jose`   | `branch123` |
 | Riverside Salon (Hair & Nail)            | `ana`    | `branch123` |
 
-The seed creates ~2 weeks of realistic reports. Riverside has intentionally **not** submitted today's report so you can see missing-report tracking, reminders, and the submission flow. Re-run the seed anytime with `npm run seed` inside `server/` (wipes and recreates demo data). Remove the demo-accounts box from the login page in `client/src/pages/Login.tsx` before going live.
+The seed creates ~2 weeks of realistic reports. Riverside has intentionally **not** submitted today's report so you can see missing-report tracking, reminders, and the submission flow. Re-run the seed anytime with `npm run seed` inside `server/` (wipes and recreates demo data). The demo-accounts box on the login page only appears in development (`npm run dev`); it is left out of production builds. Change or remove the seeded demo accounts before going live.
 
 ## What's inside
 
@@ -67,7 +67,7 @@ The seed creates ~2 weeks of realistic reports. Riverside has intentionally **no
 - **Client:** React 18 + TypeScript, Vite, Tailwind CSS v4, Recharts, React Router — in `client/`
 - **Server:** Node.js + Express + TypeScript, Prisma ORM, Zod validation, JWT auth with role-based access control — in `server/`
 - **Database:** SQLite for local development (zero setup)
-- **Files:** deposit slips stored on disk in `server/uploads/`
+- **Files:** deposit slips stored on disk in `server/uploads/`, served only through the authenticated `GET /api/reports/:id/slip` route (owning branch + admins)
 - **Exports:** ExcelJS (xlsx) and PDFKit (pdf)
 
 ## Project structure
@@ -91,11 +91,20 @@ The seed creates ~2 weeks of realistic reports. Riverside has intentionally **no
 ## Going to production
 
 1. **PostgreSQL** — change `provider` to `postgresql` in `server/prisma/schema.prisma`, set `DATABASE_URL` in `server/.env`, run `npx prisma db push` (or set up migrations with `prisma migrate`). The schema is Postgres-compatible as-is.
-2. **Secrets** — set a strong `JWT_SECRET` in `server/.env`.
-3. **File storage** — slips are written to local disk in `server/src/routes/reports.ts` (multer). Swap the storage engine for Cloudinary/S3/Supabase when deploying to platforms without persistent disk.
-4. **Email** — password-reset links are currently returned in the API response/console (no SMTP). Wire `POST /api/auth/forgot-password` to an email provider before production.
-5. **Serving** — `npm run build` in both folders; serve `client/dist` from any static host and point its `/api` + `/uploads` to the Node server (the dev proxy lives in `client/vite.config.ts`).
-6. **Timezone** — "today" is the server's local date; host the API in Philippine time (or set `TZ=Asia/Manila`).
+2. **Secrets** — set `NODE_ENV=production` and a random `JWT_SECRET` of 32+ characters in `server/.env`. The server refuses to start in production with a missing or weak secret.
+3. **CORS** — set `CORS_ORIGIN` to your site's URL (comma-separated for several). Only those origins may call the API.
+4. **File storage** — slips are written to local disk in `server/src/routes/reports.ts` (multer) and streamed back through an authenticated route. Swap the storage engine for Cloudinary/S3/Supabase (private bucket) when deploying to platforms without persistent disk.
+5. **Email** — there is no SMTP yet. In development the password-reset link is returned in the API response/console; in production it is never returned, so until `POST /api/auth/forgot-password` is wired to an email provider, admins reset passwords from the Users page.
+6. **Serving** — `npm run build` in both folders; serve `client/dist` from any static host and point its `/api` to the Node server (the dev proxy lives in `client/vite.config.ts`).
+7. **Timezone** — "today" is the server's local date; host the API in Philippine time (or set `TZ=Asia/Manila`).
+
+## Security notes
+
+- Sessions are JWTs (12 h). Changing or resetting a password signs out every other session.
+- Sign-in is limited to 10 failed attempts per 15 minutes per IP; password-reset requests to 5 per hour.
+- Reset tokens are stored hashed and the forgot-password response is the same whether or not the email exists.
+- Uploaded slips are checked by file signature (not just the browser-supplied type) and saved with a server-chosen name and extension.
+- `helmet` sets standard security headers.
 
 ## Ideas queued for later
 
