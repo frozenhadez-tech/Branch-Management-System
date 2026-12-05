@@ -155,12 +155,13 @@ model AuditLog {
   @@index([createdAt])
 }
 
-// Kitchen stock for Food & Beverage branches. An ingredient is "low" when
+// Kitchen stock for Food & Beverage branches: ingredients plus equipment & tools. An item is "low" when
 // quantity <= lowStockAt; crossing that line raises a LOW_STOCK notification.
 model Ingredient {
   id            String   @id @default(cuid())
   branchId      String
   branch        Branch   @relation(fields: [branchId], references: [id])
+  category      String   @default("INGREDIENT") // INGREDIENT | EQUIPMENT
   name          String
   unit          String   @default("pcs")
   quantity      Float    @default(0)

@@ -138,6 +138,14 @@ const DEMO_INGREDIENTS = [
   { name: 'Takeout Boxes', unit: 'packs', quantity: 8, lowStockAt: 4 },
 ]
 
+const DEMO_EQUIPMENT = [
+  { name: 'Gas Stove', unit: 'pcs', quantity: 1, lowStockAt: 0 },
+  { name: 'Chest Freezer', unit: 'pcs', quantity: 1, lowStockAt: 0 },
+  { name: 'Frying Pan', unit: 'pcs', quantity: 4, lowStockAt: 0 },
+  { name: 'Chopping Board', unit: 'pcs', quantity: 2, lowStockAt: 0 },
+  { name: 'Digital Scale', unit: 'pcs', quantity: 1, lowStockAt: 0 },
+]
+
 function makeFtjs(businessType: string): { fullName: string; contactNumber: string; address: string }[] {
   if (businessType !== 'TICKETING' || !chance(0.5)) return []
   const names = ['Mark Anthony Reyes', 'Jenny Lopez', 'Carlo Mendoza', 'Grace Villanueva', 'Paolo Garcia', 'Kim Bautista']
@@ -196,6 +204,9 @@ async function main() {
     if (def.businessType === 'FOOD') {
       for (const ing of DEMO_INGREDIENTS) {
         await prisma.ingredient.create({ data: { ...ing, branchId: branch.id, updatedByName: def.user.fullName } })
+      }
+      for (const eq of DEMO_EQUIPMENT) {
+        await prisma.ingredient.create({ data: { ...eq, category: 'EQUIPMENT', branchId: branch.id, updatedByName: def.user.fullName } })
       }
     }
     const user = await prisma.user.create({
