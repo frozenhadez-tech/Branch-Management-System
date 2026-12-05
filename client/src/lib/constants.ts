@@ -92,6 +92,17 @@ export const CATEGORY_META: CategoryMeta[] = [
     allowCustom: false,
   },
   {
+    key: 'FOOD',
+    label: 'Food & Beverage',
+    hint: 'Food and drink sales per menu group — orders and sales',
+    nameLabel: 'Menu group',
+    txnLabel: 'Orders',
+    amountLabel: 'Total Sales',
+    feeLabel: null,
+    services: ['Meals', 'Snacks & Sides', 'Coffee & Hot Drinks', 'Cold Drinks', 'Desserts & Pastries', 'Takeout & Delivery'],
+    allowCustom: true,
+  },
+  {
     key: 'OTHER',
     label: 'Other Income',
     hint: 'Custom services — passport assistance, PSA, insurance, loading…',
@@ -113,6 +124,7 @@ export const BUSINESS_TYPES: { value: BusinessType; label: string }[] = [
   { value: 'TICKETING', label: 'Ticketing & Payments' },
   { value: 'DRIVING_SCHOOL', label: 'Driving School' },
   { value: 'SALON', label: 'Hair & Nail Salon' },
+  { value: 'FOOD', label: 'Food & Beverage' },
 ]
 
 export const BUSINESS_TYPE_LABELS: Record<string, string> = Object.fromEntries(
@@ -124,6 +136,7 @@ export const BUSINESS_CATEGORIES: Record<BusinessType, Category[]> = {
   TICKETING: ['TICKETING', 'NBI', 'BILLS', 'PRINTING', 'OTHER'],
   DRIVING_SCHOOL: ['DRIVING', 'OTHER'],
   SALON: ['SALON', 'OTHER'],
+  FOOD: ['FOOD', 'OTHER'],
 }
 
 export const categoriesFor = (businessType?: string | null): CategoryMeta[] => {

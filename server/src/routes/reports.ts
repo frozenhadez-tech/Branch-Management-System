@@ -10,7 +10,7 @@ import { ah, ApiError } from '../lib/errors'
 import { requireAuth, requireAdmin, requireBranch } from '../middleware/auth'
 import { audit } from '../lib/audit'
 import { notifyAdmins, notifyBranch } from '../lib/notify'
-import { computeTotals, r2 } from '../lib/calc'
+import { CATEGORIES, computeTotals, r2 } from '../lib/calc'
 import { todayStr, toDbDate, fromDbDate, monthRange, isValidDateStr } from '../lib/dates'
 
 const router = Router()
@@ -19,7 +19,7 @@ router.use(requireAuth)
 const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
 
 const itemSchema = z.object({
-  category: z.enum(['TICKETING', 'BILLS', 'NBI', 'PRINTING', 'DRIVING', 'SALON', 'OTHER']),
+  category: z.enum(CATEGORIES),
   service: z.string().trim().min(1, 'Service name is required'),
   transactions: z.coerce.number().int().min(0),
   amount: z.coerce.number().min(0),

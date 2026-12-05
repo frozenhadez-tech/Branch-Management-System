@@ -238,7 +238,7 @@ router.get(
   }),
 )
 
-// ---------- per-category export (NBI / Bills / Encoders / Printing / Driving / Salon / Other) ----------
+// ---------- per-category export (NBI / Bills / Encoders / Printing / Driving / Salon / Food / Other) ----------
 const CATEGORY_EXPORT: Record<string, { nice: string; slug: string; service: string; txns: string; amount: string }> = {
   TICKETING: { nice: 'Encoders', slug: 'encoders', service: 'Encoder', txns: 'Heads Catered', amount: 'Sales' },
   BILLS: { nice: 'Bills Payment', slug: 'bills', service: 'Service', txns: 'Transactions', amount: 'Collections' },
@@ -246,6 +246,7 @@ const CATEGORY_EXPORT: Record<string, { nice: string; slug: string; service: str
   PRINTING: { nice: 'Printing', slug: 'printing', service: 'Service', txns: 'Transactions', amount: 'Sales' },
   DRIVING: { nice: 'Driving School', slug: 'driving-school', service: 'Course', txns: 'Students', amount: 'Course Fees' },
   SALON: { nice: 'Salon', slug: 'salon', service: 'Service', txns: 'Clients', amount: 'Sales' },
+  FOOD: { nice: 'Food & Beverage', slug: 'food-beverage', service: 'Menu Group', txns: 'Orders', amount: 'Sales' },
   OTHER: { nice: 'Other Income', slug: 'other-income', service: 'Service', txns: 'Transactions', amount: 'Sales' },
 }
 

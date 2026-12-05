@@ -197,6 +197,8 @@ export default function Login() {
                 <span className="tnum">jose / branch123</span>
                 <span className="font-semibold">Riverside</span>
                 <span className="tnum">ana / branch123</span>
+                <span className="font-semibold">Plaza Food Hub</span>
+                <span className="tnum">ben / branch123</span>
               </div>
             </div>
           )}

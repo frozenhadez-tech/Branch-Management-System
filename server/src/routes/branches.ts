@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma'
 import { ah, ApiError } from '../lib/errors'
 import { requireAuth, requireAdmin } from '../middleware/auth'
 import { audit } from '../lib/audit'
+import { BUSINESS_TYPES } from '../lib/calc'
 
 const router = Router()
 router.use(requireAuth)
@@ -11,7 +12,7 @@ router.use(requireAuth)
 const branchSchema = z.object({
   code: z.string().trim().min(2).max(10),
   name: z.string().trim().min(2),
-  businessType: z.enum(['TICKETING', 'DRIVING_SCHOOL', 'SALON']).default('TICKETING'),
+  businessType: z.enum(BUSINESS_TYPES).default('TICKETING'),
   address: z.string().trim().optional().nullable(),
   phone: z.string().trim().optional().nullable(),
 })

@@ -14,7 +14,7 @@ model Branch {
   id            String         @id @default(cuid())
   code          String         @unique
   name          String
-  businessType  String         @default("TICKETING") // TICKETING | DRIVING_SCHOOL | SALON
+  businessType  String         @default("TICKETING") // TICKETING | DRIVING_SCHOOL | SALON | FOOD
   address       String?
   phone         String?
   isActive      Boolean        @default(true)
@@ -106,7 +106,7 @@ model ReportItem {
   id           String      @id @default(cuid())
   reportId     String
   report       DailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  category     String // TICKETING | BILLS | NBI | PRINTING | OTHER
+  category     String // TICKETING | BILLS | NBI | PRINTING | DRIVING | SALON | FOOD | OTHER
   service      String
   transactions Int         @default(0)
   amount       Float       @default(0) // sales (ticketing/printing/other) or collections (bills/NBI)
