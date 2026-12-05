@@ -114,3 +114,17 @@ export interface BranchDayRow {
   staffName: string | null
   submittedAt: string | null
 }
+
+export interface Ingredient {
+  id: string
+  branchId: string
+  name: string
+  unit: string
+  quantity: number
+  lowStockAt: number
+  isLow: boolean
+  isOut: boolean
+  updatedByName?: string | null
+  updatedAt: string
+  branch?: { id: string; code: string; name: string }
+}

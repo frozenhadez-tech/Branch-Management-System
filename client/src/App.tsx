@@ -15,6 +15,7 @@ import BranchesPage from './pages/BranchesPage'
 import UsersPage from './pages/UsersPage'
 import AuditPage from './pages/AuditPage'
 import SettingsPage from './pages/SettingsPage'
+import KitchenStockPage from './pages/KitchenStockPage'
 
 function Protected() {
   const { user, loading } = useAuth()
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="/reports/:id" element={<ReportDetailPage />} />
             <Route path="/summary" element={<MonthlySummary />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/kitchen-stock" element={<KitchenStockPage />} />
             <Route element={<AdminOnly />}>
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/branches" element={<BranchesPage />} />

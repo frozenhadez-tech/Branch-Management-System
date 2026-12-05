@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
+  AlertTriangle,
   Bell,
   Building2,
   CalendarRange,
+  ChefHat,
   FileText,
   LayoutDashboard,
   LineChart,
@@ -18,7 +20,8 @@ import {
 import dayjs from 'dayjs'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
-import type { Noti } from '../lib/types'
+import type { Ingredient, Noti } from '../lib/types'
+import { STOCK_CHANGED_EVENT } from '../lib/constants'
 import { cx, Badge } from './ui'
 import { fmtDateTime } from '../lib/format'
 
@@ -27,11 +30,14 @@ const ADMIN_NAV = [
   { to: '/analytics', label: 'Analytics', icon: LineChart },
   { to: '/reports', label: 'Reports', icon: FileText },
   { to: '/summary', label: 'Monthly Summary', icon: CalendarRange },
+  { to: '/kitchen-stock', label: 'Kitchen Stock', icon: ChefHat },
   { to: '/branches', label: 'Branches', icon: Building2 },
   { to: '/users', label: 'Users', icon: Users },
   { to: '/audit', label: 'Audit Log', icon: ScrollText },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
+
+const KITCHEN_NAV = { to: '/kitchen-stock', label: 'Kitchen Stock', icon: ChefHat }
 
 const BRANCH_NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -64,7 +70,36 @@ export default function AppLayout() {
   const [unread, setUnread] = useState(0)
   const notiRef = useRef<HTMLDivElement>(null)
 
-  const nav = user?.role === 'ADMIN' ? ADMIN_NAV : BRANCH_NAV
+  const [stockOpen, setStockOpen] = useState(false)
+  const [stockEnabled, setStockEnabled] = useState(false)
+  const [lowStock, setLowStock] = useState<Ingredient[]>([])
+
+  const nav = useMemo(() => {
+    if (user?.role === 'ADMIN') return ADMIN_NAV
+    if (user?.branchType !== 'FOOD') return BRANCH_NAV
+    // Food branches get Kitchen Stock right after Daily Report
+    return [...BRANCH_NAV.slice(0, 2), KITCHEN_NAV, ...BRANCH_NAV.slice(2)]
+  }, [user?.role, user?.branchType])
+
+  const loadLowStock = useCallback(() => {
+    api
+      .get('/inventory/low')
+      .then((r) => {
+        setStockEnabled(Boolean(r.data.enabled))
+        setLowStock(r.data.items ?? [])
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    loadLowStock()
+    const t = setInterval(loadLowStock, 60_000)
+    window.addEventListener(STOCK_CHANGED_EVENT, loadLowStock)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener(STOCK_CHANGED_EVENT, loadLowStock)
+    }
+  }, [loadLowStock])
 
   const loadNotis = useCallback(() => {
     api
@@ -84,7 +119,10 @@ export default function AppLayout() {
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (notiRef.current && !notiRef.current.contains(e.target as Node)) setNotiOpen(false)
+      if (notiRef.current && !notiRef.current.contains(e.target as Node)) {
+        setNotiOpen(false)
+        setStockOpen(false)
+      }
     }
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
@@ -183,9 +221,75 @@ export default function AppLayout() {
           </div>
 
           <div className="flex items-center gap-1.5" ref={notiRef}>
+            {/* low-stock alert: food branches always see it; admins only when something is short */}
+            {stockEnabled && (user?.role !== 'ADMIN' || lowStock.length > 0) && (
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setStockOpen((o) => !o)
+                    setNotiOpen(false)
+                  }}
+                  className={cx(
+                    'relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                    lowStock.length > 0
+                      ? 'bg-clay-500/10 text-clay-600 hover:bg-clay-500/15'
+                      : 'text-pine-800 hover:bg-pine-900/5',
+                  )}
+                  aria-label={lowStock.length > 0 ? `${lowStock.length} ingredients low on stock` : 'Kitchen stock is OK'}
+                >
+                  {lowStock.length > 0 ? <AlertTriangle size={16} /> : <ChefHat size={16} />}
+                  <span className="hidden sm:inline">{lowStock.length > 0 ? 'Low stock' : 'Stock OK'}</span>
+                  {lowStock.length > 0 && (
+                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-clay-500 px-1 text-[10px] font-bold text-white">
+                      {lowStock.length > 9 ? '9+' : lowStock.length}
+                    </span>
+                  )}
+                </button>
+                {stockOpen && (
+                  <div className="absolute right-0 top-11 z-10 w-80 overflow-hidden rounded-xl border border-pine-900/10 bg-cream shadow-xl">
+                    <div className="border-b border-pine-900/8 px-4 py-2.5">
+                      <p className="text-sm font-semibold text-pine-900">
+                        {lowStock.length > 0 ? 'Ingredients running short' : 'Kitchen stock'}
+                      </p>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto">
+                      {lowStock.length === 0 && (
+                        <p className="px-4 py-6 text-center text-sm text-inkmuted">Every ingredient is above its low-stock level.</p>
+                      )}
+                      {lowStock.map((i) => (
+                        <div key={i.id} className="flex items-center justify-between gap-3 border-b border-pine-900/5 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-ink">{i.name}</p>
+                            <p className="truncate text-[11px] text-inkmuted">
+                              {user?.role === 'ADMIN' && i.branch ? `${i.branch.name} · ` : ''}alert at {i.lowStockAt} {i.unit}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-xs font-bold text-clay-600">
+                            {i.isOut ? 'Out of stock' : `${i.quantity} ${i.unit} left`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => {
+                        setStockOpen(false)
+                        const first = lowStock[0]
+                        navigate(user?.role === 'ADMIN' && first ? `/kitchen-stock?branchId=${first.branchId}` : '/kitchen-stock')
+                      }}
+                      className="block w-full px-4 py-2.5 text-center text-xs font-semibold text-pine-600 hover:bg-pine-50"
+                    >
+                      Open Kitchen Stock
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="relative">
               <button
-                onClick={() => setNotiOpen((o) => !o)}
+                onClick={() => {
+                  setNotiOpen((o) => !o)
+                  setStockOpen(false)
+                }}
                 className="relative rounded-lg p-2 text-pine-800 hover:bg-pine-900/5"
                 aria-label="Notifications"
               >

@@ -122,6 +122,22 @@ function makeItems(scale: number, businessType: string): ItemInput[] {
 }
 
 // First Time Job Seekers (RA 11261) — free NBI clearance, recorded per applicant
+/** Starter kitchen stock for food branches — a few items start low to demo the alert. */
+const DEMO_INGREDIENTS = [
+  { name: 'Rice', unit: 'kg', quantity: 42, lowStockAt: 10 },
+  { name: 'Chicken', unit: 'kg', quantity: 6, lowStockAt: 8 },
+  { name: 'Pork', unit: 'kg', quantity: 14, lowStockAt: 6 },
+  { name: 'Cooking Oil', unit: 'L', quantity: 3, lowStockAt: 5 },
+  { name: 'Eggs', unit: 'trays', quantity: 7, lowStockAt: 3 },
+  { name: 'Coffee Beans', unit: 'kg', quantity: 4.5, lowStockAt: 2 },
+  { name: 'Fresh Milk', unit: 'L', quantity: 0, lowStockAt: 4 },
+  { name: 'Sugar', unit: 'kg', quantity: 9, lowStockAt: 3 },
+  { name: 'Flour', unit: 'kg', quantity: 12, lowStockAt: 5 },
+  { name: 'Onions', unit: 'kg', quantity: 5, lowStockAt: 2 },
+  { name: 'Garlic', unit: 'kg', quantity: 2.5, lowStockAt: 1 },
+  { name: 'Takeout Boxes', unit: 'packs', quantity: 8, lowStockAt: 4 },
+]
+
 function makeFtjs(businessType: string): { fullName: string; contactNumber: string; address: string }[] {
   if (businessType !== 'TICKETING' || !chance(0.5)) return []
   const names = ['Mark Anthony Reyes', 'Jenny Lopez', 'Carlo Mendoza', 'Grace Villanueva', 'Paolo Garcia', 'Kim Bautista']
@@ -149,6 +165,7 @@ async function main() {
   await prisma.expense.deleteMany()
   await prisma.dailyReport.deleteMany()
   await prisma.user.deleteMany()
+  await prisma.ingredient.deleteMany()
   await prisma.branch.deleteMany()
 
   const hash = (p: string) => bcrypt.hashSync(p, 10)
@@ -176,6 +193,11 @@ async function main() {
     const branch = await prisma.branch.create({
       data: { code: def.code, name: def.name, businessType: def.businessType, address: def.address, phone: def.phone },
     })
+    if (def.businessType === 'FOOD') {
+      for (const ing of DEMO_INGREDIENTS) {
+        await prisma.ingredient.create({ data: { ...ing, branchId: branch.id, updatedByName: def.user.fullName } })
+      }
+    }
     const user = await prisma.user.create({
       data: {
         username: def.user.username,

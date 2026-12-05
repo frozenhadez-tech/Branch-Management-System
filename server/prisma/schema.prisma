@@ -22,6 +22,7 @@ model Branch {
   users         User[]
   reports       DailyReport[]
   notifications Notification[]
+  ingredients   Ingredient[]
 }
 
 model User {
@@ -152,4 +153,22 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// Kitchen stock for Food & Beverage branches. An ingredient is "low" when
+// quantity <= lowStockAt; crossing that line raises a LOW_STOCK notification.
+model Ingredient {
+  id            String   @id @default(cuid())
+  branchId      String
+  branch        Branch   @relation(fields: [branchId], references: [id])
+  name          String
+  unit          String   @default("pcs")
+  quantity      Float    @default(0)
+  lowStockAt    Float    @default(0)
+  updatedByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, name])
+  @@index([branchId])
 }
