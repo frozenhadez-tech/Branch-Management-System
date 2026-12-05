@@ -235,7 +235,7 @@ export default function AppLayout() {
                       ? 'bg-clay-500/10 text-clay-600 hover:bg-clay-500/15'
                       : 'text-pine-800 hover:bg-pine-900/5',
                   )}
-                  aria-label={lowStock.length > 0 ? `${lowStock.length} ingredients low on stock` : 'Kitchen stock is OK'}
+                  aria-label={lowStock.length > 0 ? `${lowStock.length} kitchen items low on stock` : 'Kitchen stock is OK'}
                 >
                   {lowStock.length > 0 ? <AlertTriangle size={16} /> : <ChefHat size={16} />}
                   <span className="hidden sm:inline">{lowStock.length > 0 ? 'Low stock' : 'Stock OK'}</span>
@@ -249,19 +249,19 @@ export default function AppLayout() {
                   <div className="absolute right-0 top-11 z-10 w-80 overflow-hidden rounded-xl border border-pine-900/10 bg-cream shadow-xl">
                     <div className="border-b border-pine-900/8 px-4 py-2.5">
                       <p className="text-sm font-semibold text-pine-900">
-                        {lowStock.length > 0 ? 'Ingredients running short' : 'Kitchen stock'}
+                        {lowStock.length > 0 ? 'Running short' : 'Kitchen stock'}
                       </p>
                     </div>
                     <div className="max-h-80 overflow-y-auto">
                       {lowStock.length === 0 && (
-                        <p className="px-4 py-6 text-center text-sm text-inkmuted">Every ingredient is above its low-stock level.</p>
+                        <p className="px-4 py-6 text-center text-sm text-inkmuted">Everything is above its low-stock level.</p>
                       )}
                       {lowStock.map((i) => (
                         <div key={i.id} className="flex items-center justify-between gap-3 border-b border-pine-900/5 px-4 py-2.5">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-ink">{i.name}</p>
                             <p className="truncate text-[11px] text-inkmuted">
-                              {user?.role === 'ADMIN' && i.branch ? `${i.branch.name} · ` : ''}alert at {i.lowStockAt} {i.unit}
+                              {user?.role === 'ADMIN' && i.branch ? `${i.branch.name} · ` : ''}{i.category === 'EQUIPMENT' ? 'Equipment · ' : ''}alert at {i.lowStockAt} {i.unit}
                             </p>
                           </div>
                           <span className="shrink-0 text-xs font-bold text-clay-600">

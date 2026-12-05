@@ -8,7 +8,7 @@ import { notifyAdmins, notifyBranch } from '../lib/notify'
 import { r2 } from '../lib/calc'
 
 /**
- * Kitchen stock (ingredients) for Food & Beverage branches.
+ * Kitchen stock (ingredients, and equipment & tools) for Food & Beverage branches.
  * Branch users manage their own branch's stock; admins can see and manage every food branch.
  */
 const router = Router()
@@ -17,8 +17,11 @@ router.use(requireAuth)
 const isLow = (i: { quantity: number; lowStockAt: number }) => i.quantity <= i.lowStockAt
 const fmtQty = (n: number, unit: string) => `${r2(n)} ${unit}`
 
+export const STOCK_CATEGORIES = ['INGREDIENT', 'EQUIPMENT'] as const
+
 const bodySchema = z.object({
-  name: z.string().trim().min(1, 'Ingredient name is required').max(80),
+  category: z.enum(STOCK_CATEGORIES).default('INGREDIENT'),
+  name: z.string().trim().min(1, 'Name is required').max(80),
   unit: z.string().trim().min(1, 'Unit is required').max(20),
   quantity: z.coerce.number().min(0, 'Quantity cannot be negative').max(1_000_000),
   lowStockAt: z.coerce.number().min(0, 'Low-stock level cannot be negative').max(1_000_000),
@@ -43,7 +46,7 @@ async function branchFor(user: AuthedUser, requested?: unknown) {
 
 async function ownedIngredient(user: AuthedUser, id: string) {
   const item = await prisma.ingredient.findUnique({ where: { id }, include: { branch: true } })
-  if (!item || (user.role === 'BRANCH' && item.branchId !== user.branchId)) throw new ApiError(404, 'Ingredient not found.')
+  if (!item || (user.role === 'BRANCH' && item.branchId !== user.branchId)) throw new ApiError(404, 'Stock item not found.')
   return item
 }
 
@@ -71,7 +74,7 @@ router.get(
   '/',
   ah(async (req, res) => {
     const branch = await branchFor(req.user!, req.query.branchId)
-    const rows = await prisma.ingredient.findMany({ where: { branchId: branch.id }, orderBy: { name: 'asc' } })
+    const rows = await prisma.ingredient.findMany({ where: { branchId: branch.id }, orderBy: [{ category: 'desc' }, { name: 'asc' }] })
     const items = rows.map(shape)
     res.json({ branch: { id: branch.id, code: branch.code, name: branch.name }, items, lowCount: items.filter((i) => i.isLow).length })
   }),
@@ -109,7 +112,7 @@ router.post(
       data: { ...body, quantity: r2(body.quantity), lowStockAt: r2(body.lowStockAt), branchId: branch.id, updatedByName: req.user!.fullName },
     })
     await notifyIfNowLow(false, item, branch.name)
-    await audit(req.user!, 'STOCK_ADD', `Added ingredient ${item.name} (${fmtQty(item.quantity, item.unit)})`, { id: branch.id, name: branch.name })
+    await audit(req.user!, 'STOCK_ADD', `Added ${item.category === 'EQUIPMENT' ? 'equipment' : 'ingredient'} ${item.name} (${fmtQty(item.quantity, item.unit)})`, { id: branch.id, name: branch.name })
     res.status(201).json(shape(item))
   }),
 )
@@ -174,7 +177,7 @@ router.delete(
   ah(async (req, res) => {
     const existing = await ownedIngredient(req.user!, req.params.id)
     await prisma.ingredient.delete({ where: { id: existing.id } })
-    await audit(req.user!, 'STOCK_REMOVE', `Removed ingredient ${existing.name}`, { id: existing.branchId, name: existing.branch.name })
+    await audit(req.user!, 'STOCK_REMOVE', `Removed ${existing.category === 'EQUIPMENT' ? 'equipment' : 'ingredient'} ${existing.name}`, { id: existing.branchId, name: existing.branch.name })
     res.json({ ok: true })
   }),
 )

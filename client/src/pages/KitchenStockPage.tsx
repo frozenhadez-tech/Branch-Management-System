@@ -5,7 +5,7 @@ import { api, errMsg } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { STOCK_CHANGED_EVENT, STOCK_UNITS } from '../lib/constants'
 import { fmtDateTime, num } from '../lib/format'
-import type { Branch, Ingredient } from '../lib/types'
+import type { Branch, Ingredient, StockCategory } from '../lib/types'
 import {
   Badge,
   Button,
@@ -25,6 +25,11 @@ import {
 } from '../components/ui'
 
 const emptyForm = { name: '', unit: 'kg', quantity: '', lowStockAt: '' }
+
+const TABS: { key: StockCategory; label: string; one: string; unit: string }[] = [
+  { key: 'INGREDIENT', label: 'Ingredients', one: 'ingredient', unit: 'kg' },
+  { key: 'EQUIPMENT', label: 'Equipment & Tools', one: 'equipment', unit: 'pcs' },
+]
 const qty = (n: number) => (Number.isInteger(n) ? num(n) : n.toLocaleString('en-PH', { maximumFractionDigits: 2 }))
 
 export default function KitchenStockPage() {
@@ -44,6 +49,8 @@ export default function KitchenStockPage() {
   const [form, setForm] = useState(emptyForm)
   const [busy, setBusy] = useState(false)
   const [onlyLow, setOnlyLow] = useState(false)
+  const [tab, setTab] = useState<StockCategory>('INGREDIENT')
+  const tabMeta = TABS.find((t) => t.key === tab)!
 
   useEffect(() => {
     if (!isAdmin) return
@@ -75,11 +82,12 @@ export default function KitchenStockPage() {
   }
 
   const low = useMemo(() => (items ?? []).filter((i) => i.isLow), [items])
-  const shown = onlyLow ? low : items ?? []
+  const inTab = useMemo(() => (items ?? []).filter((i) => i.category === tab), [items, tab])
+  const shown = onlyLow ? inTab.filter((i) => i.isLow) : inTab
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, unit: tabMeta.unit, lowStockAt: tab === 'EQUIPMENT' ? '0' : '' })
     setModalError(null)
     setOpen(true)
   }
@@ -102,7 +110,7 @@ export default function KitchenStockPage() {
         lowStockAt: Number(form.lowStockAt || 0),
       }
       if (editing) await api.put(`/inventory/${editing.id}`, payload)
-      else await api.post('/inventory', { ...payload, branchId })
+      else await api.post('/inventory', { ...payload, category: tab, branchId })
       setOpen(false)
       changed()
     } catch (err) {
@@ -154,7 +162,7 @@ export default function KitchenStockPage() {
     <div>
       <PageHeader
         title="Kitchen Stock"
-        sub="Ingredients on hand — you are alerted when an item reaches its low-stock level"
+        sub="Ingredients and equipment on hand — you are alerted when an item reaches its low-stock level"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && foodBranches && foodBranches.length > 0 && (
@@ -168,7 +176,7 @@ export default function KitchenStockPage() {
             )}
             {!noFoodBranch && (
               <Button onClick={openCreate} disabled={!branchId}>
-                <Plus size={15} /> Add ingredient
+                <Plus size={15} /> Add {tabMeta.one}
               </Button>
             )}
           </div>
@@ -179,7 +187,7 @@ export default function KitchenStockPage() {
       {low.length > 0 && (
         <div className="mb-5 rounded-xl border border-clay-500/30 bg-clay-500/8 p-4">
           <p className="flex items-center gap-2 text-sm font-bold text-clay-600">
-            <AlertTriangle size={16} /> {low.length} ingredient{low.length === 1 ? ' is' : 's are'} running short
+            <AlertTriangle size={16} /> {low.length} item{low.length === 1 ? ' is' : 's are'} running short
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {low.map((i) => (
@@ -199,9 +207,26 @@ export default function KitchenStockPage() {
 
       <Card
         title={
-          <span className="flex items-center gap-3">
-            Ingredients
-            {items && items.length > 0 && (
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex rounded-lg border border-pine-900/10 bg-pine-900/5 p-0.5">
+              {TABS.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTab(t.key)}
+                  className={cx(
+                    'rounded-md px-3 py-1 text-sm font-semibold transition-colors',
+                    tab === t.key ? 'bg-cream text-pine-900 shadow-sm' : 'text-inkmuted hover:text-pine-900',
+                  )}
+                >
+                  {t.label}
+                  <span className="ml-1.5 text-xs font-medium text-inkmuted">
+                    {(items ?? []).filter((i) => i.category === t.key).length}
+                  </span>
+                </button>
+              ))}
+            </span>
+            {inTab.length > 0 && (
               <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-inkmuted">
                 <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />
                 Show only low stock
@@ -216,15 +241,22 @@ export default function KitchenStockPage() {
           <div className="flex justify-center py-16">
             <Spinner className="h-7 w-7" />
           </div>
-        ) : items.length === 0 ? (
-          <EmptyState title="No ingredients yet" hint="Add the ingredients your kitchen keeps, with the level at which you want to be alerted." />
+        ) : inTab.length === 0 ? (
+          <EmptyState
+            title={tab === 'EQUIPMENT' ? 'No equipment yet' : 'No ingredients yet'}
+            hint={
+              tab === 'EQUIPMENT'
+                ? 'Add the equipment and tools your kitchen has, so missing items are easy to spot.'
+                : 'Add the ingredients your kitchen keeps, with the level at which you want to be alerted.'
+            }
+          />
         ) : shown.length === 0 ? (
-          <EmptyState title="Nothing is low" hint="Every ingredient is above its low-stock level." />
+          <EmptyState title="Nothing is low" hint="Everything here is above its low-stock level." />
         ) : (
           <TableShell>
             <thead>
               <tr>
-                <Th>Ingredient</Th>
+                <Th>{tab === 'EQUIPMENT' ? 'Equipment / tool' : 'Ingredient'}</Th>
                 <Th right>In stock</Th>
                 <Th right>Alert at</Th>
                 <Th>Status</Th>
@@ -244,7 +276,7 @@ export default function KitchenStockPage() {
                     {qty(i.lowStockAt)} {i.unit}
                   </Td>
                   <Td>
-                    {i.isOut ? <Badge tone="red">Out of stock</Badge> : i.isLow ? <Badge tone="amber">Low</Badge> : <Badge tone="green">OK</Badge>}
+                    {i.isOut ? <Badge tone="red">{i.category === 'EQUIPMENT' ? 'None left' : 'Out of stock'}</Badge> : i.isLow ? <Badge tone="amber">Low</Badge> : <Badge tone="green">OK</Badge>}
                   </Td>
                   <Td>
                     <div className="flex items-center gap-1">
@@ -280,14 +312,14 @@ export default function KitchenStockPage() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={editing ? `Edit ${editing.name}` : 'Add ingredient'}
+        title={editing ? `Edit ${editing.name}` : `Add ${tabMeta.one}`}
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button busy={busy} onClick={submit}>
-              {editing ? 'Save changes' : 'Add ingredient'}
+              {editing ? 'Save changes' : `Add ${tabMeta.one}`}
             </Button>
           </>
         }
@@ -295,8 +327,8 @@ export default function KitchenStockPage() {
         <form onSubmit={submit} className="space-y-4">
           <ErrorBanner message={modalError} />
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-            <Field label="Ingredient" required>
-              <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required maxLength={80} placeholder="e.g. Chicken" autoFocus />
+            <Field label={(editing?.category ?? tab) === 'EQUIPMENT' ? 'Equipment / tool' : 'Ingredient'} required>
+              <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required maxLength={80} placeholder={(editing?.category ?? tab) === 'EQUIPMENT' ? 'e.g. Pizza Cutter' : 'e.g. Chicken'} autoFocus />
             </Field>
             <Field label="Unit" required>
               <Select value={form.unit} onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}>
@@ -322,7 +354,7 @@ export default function KitchenStockPage() {
       <Modal
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
-        title="Remove ingredient"
+        title="Remove item"
         footer={
           <>
             <Button variant="secondary" onClick={() => setRemoving(null)}>

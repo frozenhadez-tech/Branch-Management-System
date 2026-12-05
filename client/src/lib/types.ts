@@ -115,9 +115,12 @@ export interface BranchDayRow {
   submittedAt: string | null
 }
 
+export type StockCategory = 'INGREDIENT' | 'EQUIPMENT'
+
 export interface Ingredient {
   id: string
   branchId: string
+  category: StockCategory
   name: string
   unit: string
   quantity: number
