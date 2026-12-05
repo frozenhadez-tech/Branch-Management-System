@@ -6,8 +6,13 @@ import { prisma } from '../lib/prisma'
 import { ah, ApiError } from '../lib/errors'
 import { requireAuth, signToken } from '../middleware/auth'
 import { audit } from '../lib/audit'
+import { config } from '../config'
+import { loginLimiter, resetLimiter } from '../lib/rateLimit'
 
 const router = Router()
+
+/** Reset tokens are stored hashed, so a database leak does not expose usable links. */
+const hashToken = (t: string) => crypto.createHash('sha256').update(t).digest('hex')
 
 type UserWithBranch = NonNullable<Awaited<ReturnType<typeof findUserById>>>
 function findUserById(id: string) {
@@ -38,6 +43,7 @@ const authedFromDb = (u: UserWithBranch) => ({
 
 router.post(
   '/login',
+  loginLimiter,
   ah(async (req, res) => {
     const { identifier, password } = z
       .object({ identifier: z.string().trim().min(1), password: z.string().min(1) })
@@ -52,7 +58,7 @@ router.post(
     }
     if (!user.isActive) throw new ApiError(403, 'This account has been deactivated. Contact the Main Office.')
 
-    const token = signToken(user.id)
+    const token = signToken(user.id, user.tokenVersion)
     await audit(authedFromDb(user), 'LOGIN', `${user.fullName} signed in`)
     res.json({ token, user: safeUser(user) })
   }),
@@ -92,55 +98,79 @@ router.post(
     if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new ApiError(400, 'Current password is incorrect.')
     }
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(newPassword, 10) },
+      data: {
+        passwordHash: await bcrypt.hash(newPassword, 10),
+        tokenVersion: { increment: 1 },
+        resetToken: null,
+        resetTokenExpiry: null,
+      },
     })
     await audit(req.user!, 'PASSWORD_CHANGE', 'Changed own password')
-    res.json({ ok: true })
+    // Every other session is signed out; this one continues with a fresh token.
+    res.json({ ok: true, token: signToken(updated.id, updated.tokenVersion) })
   }),
 )
 
-// No SMTP server in local development: the reset link is returned in the
-// response (and logged) so it can be handed to the user directly.
+// The response is identical whether or not the email exists, so it cannot be
+// used to discover accounts. There is no SMTP yet: in local development the
+// reset link is returned and logged so it can be tested; in production it is
+// never returned. Until email is wired up, admins reset passwords from the
+// Users page.
 router.post(
   '/forgot-password',
+  resetLimiter,
   ah(async (req, res) => {
     const { email } = z.object({ email: z.string().trim().email() }).parse(req.body)
     const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } })
-    if (!user) {
-      return res.json({ message: 'If that email exists, a reset link has been generated.' })
+
+    let devResetUrl: string | undefined
+    if (user && user.isActive) {
+      const token = crypto.randomBytes(32).toString('hex')
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { resetToken: hashToken(token), resetTokenExpiry: new Date(Date.now() + 60 * 60 * 1000) },
+      })
+      await audit(null, 'PASSWORD_RESET_REQUEST', `Password reset requested for ${user.username}`, {
+        id: user.branchId,
+        name: null,
+      })
+      // TODO: send `${APP_URL}/reset-password?token=${token}` by email here.
+      if (!config.isProd) {
+        devResetUrl = `/reset-password?token=${token}`
+        console.log(`[password-reset] ${user.username}: ${devResetUrl}`)
+      }
     }
-    const token = crypto.randomBytes(24).toString('hex')
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { resetToken: token, resetTokenExpiry: new Date(Date.now() + 60 * 60 * 1000) },
-    })
-    const resetPath = `/reset-password?token=${token}`
-    console.log(`[password-reset] ${user.username}: ${resetPath}`)
     res.json({
-      message: 'Reset link generated. It is valid for 1 hour.',
-      devResetUrl: resetPath,
+      message: 'If that email belongs to an account, a reset link has been generated. It is valid for 1 hour.',
+      ...(devResetUrl ? { devResetUrl } : {}),
     })
   }),
 )
 
 router.post(
   '/reset-password',
+  resetLimiter,
   ah(async (req, res) => {
     const { token, password } = z
       .object({ token: z.string().min(10), password: z.string().min(8, 'Password must be at least 8 characters') })
       .parse(req.body)
 
     const user = await prisma.user.findFirst({
-      where: { resetToken: token, resetTokenExpiry: { gt: new Date() } },
+      where: { resetToken: hashToken(token), resetTokenExpiry: { gt: new Date() }, isActive: true },
       include: { branch: true },
     })
     if (!user) throw new ApiError(400, 'This reset link is invalid or has expired.')
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(password, 10), resetToken: null, resetTokenExpiry: null },
+      data: {
+        passwordHash: await bcrypt.hash(password, 10),
+        resetToken: null,
+        resetTokenExpiry: null,
+        tokenVersion: { increment: 1 },
+      },
     })
     await audit(authedFromDb(user), 'PASSWORD_RESET', 'Password reset via reset link')
     res.json({ ok: true })

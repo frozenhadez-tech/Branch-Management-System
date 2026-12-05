@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { CheckCircle2, PenSquare, XCircle, ZoomIn } from 'lucide-react'
 import { api, errMsg } from '../lib/api'
+import { openSlip, useSlipUrl } from '../lib/slip'
 import { useAuth } from '../context/AuthContext'
 import { CATEGORY_META } from '../lib/constants'
 import { dateOnly, fmtDate, fmtDateTime, peso, num } from '../lib/format'
@@ -39,6 +40,8 @@ export default function ReportDetailPage() {
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [slipOpen, setSlipOpen] = useState(false)
+  const slipIsImage = Boolean(report?.depositSlipPath && /\.(jpe?g|png)$/i.test(report.depositSlipPath))
+  const slip = useSlipUrl(report?.id, slipIsImage, report?.depositUploadedAt)
 
   useEffect(() => {
     setReport(null)
@@ -101,7 +104,7 @@ export default function ReportDetailPage() {
   }
 
   const dateStr = dateOnly(report.reportDate)
-  const isImageSlip = report.depositSlipPath && /\.(jpe?g|png)$/i.test(report.depositSlipPath)
+  const isImageSlip = slipIsImage
   const balanced = report.depositAmount != null && Math.abs(report.depositDifference) < 0.01
   const canEdit = user?.role === 'BRANCH' && report.status !== 'APPROVED'
 
@@ -328,17 +331,25 @@ export default function ReportDetailPage() {
                 <Badge tone="amber">Not uploaded</Badge>
               ) : isImageSlip ? (
                 <button type="button" onClick={() => setSlipOpen(true)} className="group relative block w-full overflow-hidden rounded-lg border border-pine-900/10">
-                  <img src={report.depositSlipPath} alt="Deposit slip" className="max-h-48 w-full object-cover" />
+                  {slip.url ? (
+                    <img src={slip.url} alt="Deposit slip" className="max-h-48 w-full object-cover" />
+                  ) : (
+                    <span className="flex h-32 items-center justify-center text-xs text-inkmuted">
+                      {slip.failed ? 'Could not load the slip.' : <Spinner className="h-5 w-5" />}
+                    </span>
+                  )}
                   <span className="absolute inset-0 flex items-center justify-center bg-pine-950/0 text-cream opacity-0 transition group-hover:bg-pine-950/40 group-hover:opacity-100">
                     <ZoomIn size={22} />
                   </span>
                 </button>
               ) : (
-                <a href={report.depositSlipPath} target="_blank" rel="noreferrer">
-                  <Button variant="secondary" size="sm">
-                    Open PDF slip
-                  </Button>
-                </a>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openSlip(report.id).catch((e) => setError(errMsg(e)))}
+                >
+                  Open PDF slip
+                </Button>
               )}
               {report.depositUploadedAt && (
                 <p className="mt-1.5 text-[11px] text-inkmuted">Uploaded {fmtDateTime(report.depositUploadedAt)}</p>
@@ -400,7 +411,7 @@ export default function ReportDetailPage() {
 
       {isImageSlip && (
         <Modal open={slipOpen} onClose={() => setSlipOpen(false)} title={`Deposit slip — ${fmtDate(dateStr)}`} wide>
-          <img src={report.depositSlipPath!} alt="Deposit slip enlarged" className="mx-auto max-h-[75vh] rounded-lg" />
+          {slip.url && <img src={slip.url} alt="Deposit slip enlarged" className="mx-auto max-h-[75vh] rounded-lg" />}
         </Modal>
       )}
     </div>

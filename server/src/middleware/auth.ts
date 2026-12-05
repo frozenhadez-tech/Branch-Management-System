@@ -22,19 +22,26 @@ declare global {
   }
 }
 
-export function signToken(userId: string): string {
-  return jwt.sign({ sub: userId }, config.jwtSecret, { expiresIn: `${config.tokenTtlHours}h` })
+export function signToken(userId: string, tokenVersion: number): string {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, config.jwtSecret, {
+    expiresIn: `${config.tokenTtlHours}h`,
+    algorithm: 'HS256',
+  })
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     const header = req.headers.authorization
     if (!header?.startsWith('Bearer ')) return res.status(401).json({ error: 'Not signed in.' })
-    const payload = jwt.verify(header.slice(7), config.jwtSecret) as { sub?: string }
+    const payload = jwt.verify(header.slice(7), config.jwtSecret, { algorithms: ['HS256'] }) as { sub?: string; tv?: number }
     if (!payload.sub) return res.status(401).json({ error: 'Invalid session.' })
 
     const user = await prisma.user.findUnique({ where: { id: payload.sub }, include: { branch: true } })
     if (!user || !user.isActive) return res.status(401).json({ error: 'Account is disabled.' })
+    // Tokens issued before the last password change are no longer valid.
+    if (payload.tv !== user.tokenVersion) {
+      return res.status(401).json({ error: 'Session expired. Please sign in again.' })
+    }
 
     req.user = {
       id: user.id,

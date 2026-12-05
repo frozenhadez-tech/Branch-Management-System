@@ -4,7 +4,7 @@
   "private": true,
   "description": "Daily Branch Operations & Sales Reporting System for a ticketing and payment center",
   "scripts": {
-    "setup": "npm install --prefix server && npm install --prefix client && npm run db:setup",
+    "setup": "node scripts/setup-env.js && npm install --prefix server && npm install --prefix client && npm run db:setup",
     "db:setup": "npm run --prefix server prisma:push && npm run --prefix server seed",
     "dev": "concurrently -n api,web -c blue,green \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "dev:server": "npm run dev --prefix server",

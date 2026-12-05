@@ -2,6 +2,7 @@ import { FormEvent, Fragment, useCallback, useEffect, useMemo, useState } from '
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Camera, Plus, Trash2 } from 'lucide-react'
 import { api, errMsg } from '../lib/api'
+import { openSlip } from '../lib/slip'
 import { useAuth } from '../context/AuthContext'
 import { BANKS, EXPENSE_CATEGORIES, categoriesFor, type CategoryMeta } from '../lib/constants'
 import { peso, todayStr, fmtDate } from '../lib/format'
@@ -511,9 +512,13 @@ export default function DailyReportForm() {
                     </label>
                     {slipFile && <span className="text-xs text-inkmuted">{slipFile.name}</span>}
                     {!slipFile && existing?.depositSlipPath && (
-                      <a href={existing.depositSlipPath} target="_blank" rel="noreferrer" className="text-xs font-semibold text-pine-600 underline">
+                      <button
+                        type="button"
+                        onClick={() => openSlip(existing.id).catch((e) => setError(errMsg(e)))}
+                        className="text-xs font-semibold text-pine-600 underline"
+                      >
                         View current slip
-                      </a>
+                      </button>
                     )}
                   </div>
                   {slipFile && slipFile.type.startsWith('image/') && (

@@ -10,7 +10,7 @@ const router = Router()
 router.use(requireAuth, requireAdmin)
 
 const strip = (u: { passwordHash?: string; resetToken?: string | null } & Record<string, unknown>) => {
-  const { passwordHash, resetToken, resetTokenExpiry, ...rest } = u as Record<string, unknown>
+  const { passwordHash, resetToken, resetTokenExpiry, tokenVersion, ...rest } = u as Record<string, unknown>
   return rest
 }
 
@@ -105,7 +105,12 @@ router.post(
     if (!existing) throw new ApiError(404, 'User not found.')
     await prisma.user.update({
       where: { id: existing.id },
-      data: { passwordHash: await bcrypt.hash(password, 10), resetToken: null, resetTokenExpiry: null },
+      data: {
+        passwordHash: await bcrypt.hash(password, 10),
+        resetToken: null,
+        resetTokenExpiry: null,
+        tokenVersion: { increment: 1 },
+      },
     })
     await audit(req.user!, 'USER_PASSWORD_RESET', `Reset password for ${existing.username}`)
     res.json({ ok: true })
