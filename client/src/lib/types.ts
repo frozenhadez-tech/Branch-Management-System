@@ -13,7 +13,7 @@ export interface User {
   createdAt?: string
 }
 
-export type BusinessType = 'TICKETING' | 'DRIVING_SCHOOL' | 'SALON'
+export type BusinessType = 'TICKETING' | 'DRIVING_SCHOOL' | 'SALON' | 'FOOD'
 
 export interface Branch {
   id: string
@@ -28,7 +28,7 @@ export interface Branch {
 }
 
 export type ReportStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
-export type Category = 'TICKETING' | 'BILLS' | 'NBI' | 'PRINTING' | 'DRIVING' | 'SALON' | 'OTHER'
+export type Category = 'TICKETING' | 'BILLS' | 'NBI' | 'PRINTING' | 'DRIVING' | 'SALON' | 'FOOD' | 'OTHER'
 
 export interface ReportItem {
   id?: string

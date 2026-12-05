@@ -22,6 +22,7 @@ Then open **http://localhost:5173**.
 | Centro Branch (Ticketing & Payments)     | `maria`  | `branch123` |
 | Bagumbayan Driving School                | `jose`   | `branch123` |
 | Riverside Salon (Hair & Nail)            | `ana`    | `branch123` |
+| Plaza Food Hub (Food & Beverage)         | `ben`    | `branch123` |
 
 The seed creates ~2 weeks of realistic reports. Riverside has intentionally **not** submitted today's report so you can see missing-report tracking, reminders, and the submission flow. Re-run the seed anytime with `npm run seed` inside `server/` (wipes and recreates demo data). The demo-accounts box on the login page only appears in development (`npm run dev`); it is left out of production builds. Change or remove the seeded demo accounts before going live.
 
@@ -32,6 +33,7 @@ The seed creates ~2 weeks of realistic reports. Riverside has intentionally **no
   - **Ticketing & Payments** branches: **Encoders** (one row per encoder: heads catered & ticket sales), **NBI Clearance** (applicants, processing & service fees), **Bills Payment** (collections & service fees), **Printing & Photocopy**, **Other Income**
   - **Driving School** branches: **Courses** (TDC / PDC motorcycle / PDC car / refresher — students & course fees), **Other Income**
   - **Hair & Nail Salon** branches: **Salon services** (haircut, color, treatment, manicure, pedicure, … — clients & sales), **Other Income**
+  - **Food & Beverage** branches: **Menu groups** (meals, snacks, coffee, cold drinks, desserts, takeout — orders & sales; rename or add your own), **Other Income**
 - Record optional **expenses** and **daily remarks**
 - Record the **bank deposit** (amount, bank, date/time, reference no.) and upload a **deposit slip** (JPG/PNG/PDF, max 10 MB)
 - See a live **cash reconciliation receipt** while typing: cash on hand − expenses = cash to deposit vs. actual deposit. Any shortage/overage **requires a written explanation** before the report can be submitted

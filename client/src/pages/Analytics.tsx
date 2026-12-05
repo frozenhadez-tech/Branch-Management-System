@@ -90,6 +90,11 @@ export default function Analytics() {
               value={num(cat('SALON')?.transactions ?? 0)}
               sub={`${peso(cat('SALON')?.income ?? 0)} sales`}
             />
+            <StatCard
+              label="Food & Beverage — orders (this month)"
+              value={num(cat('FOOD')?.transactions ?? 0)}
+              sub={`${peso(cat('FOOD')?.income ?? 0)} sales`}
+            />
           </div>
 
           <Card title="Monthly gross sales — last 12 months">
@@ -188,6 +193,7 @@ export default function Analytics() {
                 <option value="PRINTING">Printing Report</option>
                 <option value="DRIVING">Driving School Report</option>
                 <option value="SALON">Salon Report</option>
+                <option value="FOOD">Food &amp; Beverage Report</option>
                 <option value="OTHER">Other Income Report</option>
               </Select>
               <Button variant="secondary" disabled={exporting} onClick={() => exportCategory('xlsx')}>

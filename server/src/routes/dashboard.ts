@@ -3,7 +3,7 @@ import dayjs from 'dayjs'
 import { prisma } from '../lib/prisma'
 import { ah } from '../lib/errors'
 import { requireAuth, requireAdmin, requireBranch } from '../middleware/auth'
-import { r2 } from '../lib/calc'
+import { INCOME_CATEGORIES, r2 } from '../lib/calc'
 import { todayStr, toDbDate, fromDbDate, monthRange, isValidDateStr, DATE_FMT } from '../lib/dates'
 
 const router = Router()
@@ -121,7 +121,7 @@ router.get(
       }
     }
 
-    const INCOME = ['TICKETING', 'PRINTING', 'DRIVING', 'SALON', 'OTHER']
+    const INCOME: string[] = INCOME_CATEGORIES
     const catMap = new Map<string, { category: string; transactions: number; income: number; volume: number }>()
     for (const it of items) {
       const c = catMap.get(it.category) ?? { category: it.category, transactions: 0, income: 0, volume: 0 }

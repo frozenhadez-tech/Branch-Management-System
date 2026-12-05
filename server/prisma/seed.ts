@@ -1,5 +1,5 @@
 /**
- * Demo seed: 1 admin + 3 branches with users, ~2 weeks of daily reports,
+ * Demo seed: 1 admin + 4 branches with users, ~2 weeks of daily reports,
  * deposits (with the occasional explained shortage), and notifications.
  * Run with: npm run seed
  */
@@ -39,6 +39,27 @@ function makeItems(scale: number, businessType: string): ItemInput[] {
     if (chance(0.3)) {
       const load = rand(2, 8)
       add('OTHER', 'E-Loading', load, load * rand(30, 110), load * 3)
+    }
+    return items
+  }
+
+  if (businessType === 'FOOD') {
+    const meals = rand(15, Math.round(45 * scale))
+    add('FOOD', 'Meals', meals, meals * rand(120, 220))
+    const snacks = rand(8, Math.round(30 * scale))
+    add('FOOD', 'Snacks & Sides', snacks, snacks * rand(50, 110))
+    const coffee = rand(10, Math.round(40 * scale))
+    add('FOOD', 'Coffee & Hot Drinks', coffee, coffee * rand(80, 150))
+    const cold = rand(10, Math.round(35 * scale))
+    add('FOOD', 'Cold Drinks', cold, cold * rand(60, 140))
+    const dessert = rand(3, Math.round(15 * scale))
+    add('FOOD', 'Desserts & Pastries', dessert, dessert * rand(70, 160))
+    if (chance(0.6)) {
+      const out = rand(2, Math.round(10 * scale))
+      add('FOOD', 'Takeout & Delivery', out, out * rand(180, 350))
+    }
+    if (chance(0.15)) {
+      add('OTHER', 'Catering / Bulk Order', 1, rand(1500, 4500))
     }
     return items
   }
@@ -146,6 +167,7 @@ async function main() {
     { code: 'BR01', name: 'Centro Branch', businessType: 'TICKETING', address: 'Rizal St., Poblacion', phone: '0917 111 1111', user: { username: 'maria', fullName: 'Maria Santos', email: 'centro@bms.local' }, scale: 1.3 },
     { code: 'BR02', name: 'Bagumbayan Driving School', businessType: 'DRIVING_SCHOOL', address: 'National Hwy., Bagumbayan', phone: '0917 222 2222', user: { username: 'jose', fullName: 'Jose Ramirez', email: 'bagumbayan@bms.local' }, scale: 1.0 },
     { code: 'BR03', name: 'Riverside Salon', businessType: 'SALON', address: 'Riverside Rd., Brgy. Ilaya', phone: '0917 333 3333', user: { username: 'ana', fullName: 'Ana Dela Cruz', email: 'riverside@bms.local' }, scale: 0.8 },
+    { code: 'BR04', name: 'Plaza Food Hub', businessType: 'FOOD', address: 'Plaza Complex, Poblacion', phone: '0917 444 4444', user: { username: 'ben', fullName: 'Ben Villanueva', email: 'plaza@bms.local' }, scale: 1.0 },
   ]
 
   const today = dayjs().format(DATE_FMT)
@@ -231,6 +253,7 @@ async function main() {
   console.log('  Centro (Ticketing & Payments) : maria / branch123')
   console.log('  Bagumbayan (Driving School)   : jose  / branch123')
   console.log('  Riverside (Hair & Nail Salon) : ana   / branch123  (no report today — demo)')
+  console.log('  Plaza Food Hub (Food & Beverage) : ben / branch123')
 }
 
 main()
